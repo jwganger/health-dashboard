@@ -1,0 +1,26 @@
+# Per-person secrets and data — never commit (BUILD_SPEC §8.2)
+config/.env
+config/profile.json
+config/starter.json
+
+# Live database — app-controlled, on the Pi SSD, never in version control (§1.2)
+data/live/*.db
+data/live/*.db-wal
+data/live/*.db-shm
+data/live/*.sqlite
+data/live/*.sqlite3
+
+# Backups are finished copies pushed to OneDrive, not committed here (§1.3)
+*.bak
+*.dump
+
+# Node / TypeScript build artifacts
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+.env
+
+# OS noise
+.DS_Store
+Thumbs.db

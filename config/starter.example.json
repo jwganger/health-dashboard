@@ -1,0 +1,27 @@
+{
+  "_comment": "PER-PERSON starter data, applied ONCE on first run (idempotent — see app/shared/starter.ts). Copy this to config/starter.json and fill in THIS person's real values. The owner's real config/starter.json is git-ignored and must NOT be reused for anyone else. Building the wife's install? Collect HER weight/goal/meals/blocks/goals in a fresh session and put them here — do not copy the owner's. Remove any sections that don't apply. Pair this with config/profile.json (from config/profile.example.json), which drives the meal planner's cuisines/anchor-proteins.",
+
+  "definitions": [
+    { "key": "weight", "name": "Weight", "unit": "lb", "category": "body" }
+  ],
+
+  "readings": [
+    { "definition_key": "weight", "value": null, "unit": "lb", "measured_at": "YYYY-MM-DD", "ref_source": "manual" }
+  ],
+
+  "targets": [
+    { "kind": "body", "definition_key": "weight", "label": "Goal weight", "target_value": null, "direction": "decrease" }
+  ],
+
+  "blocks": [
+    { "_comment": "Meals or ingredients this person never wants suggested. type: 'meal' (by exact name from the library) or 'ingredient'. mode: 'absolute' (always exclude) or 'not_noticeable' (only exclude when it's a noticeable component).", "type": "meal", "target": "" }
+  ],
+
+  "userMeals": [
+    { "_comment": "This person's own go-to meals. The planner draws these BEFORE the generic library. slot: breakfast|lunch|dinner|main|snack.", "slot": "breakfast", "name": "", "cuisine": "American", "protein": "", "lean": true, "kcal": 0, "protein_g": 0, "ingredients": [] }
+  ],
+
+  "currentBreakfast": "",
+  "calorieGoal": 1800,
+  "macroGoals": { "protein": 0, "carbs": 0, "fat": 0 }
+}

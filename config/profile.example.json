@@ -1,0 +1,54 @@
+{
+  "_comment": "Per-person profile template (BUILD_SPEC §5.5, §5.4, §6.3). Copy to config/profile.json and fill in for each person. LOADED AT BOOT: server.ts reads config/profile.json and the meal planner uses cuisineProfile (yes/lightOnly/no) and plannerSettings (anchorProteins, mealsPerDay, cookDaysPerWeek) — see app/modules/nutrition/profile.ts profileFromConfig(). The other sections (foodProfile, targets, milestones) are a human worksheet for now. When config/profile.json is ABSENT (the owner's live Pi today), the planner falls back to OWNER_PROFILE in code. The WIFE's profile is collected in a FRESH session (BUILD_SPEC §9) and must NOT reuse the owner's values. Values below are illustrative placeholders only.",
+
+  "person": {
+    "slug": "owner",
+    "displayName": "Owner",
+    "sex": null,
+    "birthYear": null
+  },
+
+  "foodProfile": {
+    "_comment": "yes = include freely; no = exclude; limited = small amounts / in dishes only. See BUILD_SPEC §5.5 for the owner's authoritative lists.",
+    "proteins": { "yes": ["pork", "chicken", "poultry", "eggs"], "no": ["beef", "fish", "seafood"], "limited": [] },
+    "dairy": { "yes": ["dairy", "yogurt-limited"], "no": [], "limited": ["yogurt"], "notes": "no yogurt-based meals or snacks" },
+    "grainsStarches": { "yes": ["bread", "rice", "pasta", "potatoes"], "no": ["sweet potatoes"], "limited": [] },
+    "beans": { "yes": ["black", "green", "lima", "refried"], "no": ["pinto", "kidney"], "limited": ["chickpeas", "lentils"] },
+    "nuts": { "yes": ["almonds", "peanuts", "peanut butter", "cashews"], "no": ["walnuts", "pecans", "pistachios"], "limited": [] },
+    "vegetables": { "yes": ["broccoli", "cauliflower", "carrots", "spinach", "lettuce", "greens", "tomatoes", "onions", "garlic", "bell peppers", "green peas", "corn"], "no": ["mushrooms", "zucchini", "squash", "sweet potatoes", "asparagus", "cucumber", "cabbage", "brussels sprouts"], "limited": ["celery"] },
+    "fruit": { "yes": ["strawberries", "oranges", "citrus", "grapes", "melon", "pineapple", "peaches"], "no": ["apples", "blueberries", "pears"], "limited": ["bananas"], "notes": "banana-oat cookies = yes" }
+  },
+
+  "cuisineProfile": {
+    "yes": ["Mexican", "Italian", "Chinese", "Chinese-American", "Japanese", "Greek", "Mediterranean", "American comfort"],
+    "lightOnly": ["Indian", "Thai"],
+    "no": [],
+    "spice": "case by case / generally mild",
+    "allergies": []
+  },
+
+  "plannerSettings": {
+    "_comment": "BUILD_SPEC §5.3",
+    "mealsPerDay": 3,
+    "deliveryDay": "Sunday",
+    "breakfast": "autopilot-rotating",
+    "anchorProteins": ["chicken tenders", "pork chops"],
+    "cookDaysPerWeek": 2,
+    "leftoversAllowed": true,
+    "wasteDial": "minimize-waste-even-if-meals-repeat"
+  },
+
+  "targets": {
+    "_comment": "BUILD_SPEC §5.4 + §6.3. TARGET = number + direction, measured against readings.",
+    "dailyCalories": null,
+    "dailyProteinGrams": null,
+    "goalWeight": { "value": null, "unit": "lb", "direction": "decrease" },
+    "labTargets": [],
+    "habitTargets": []
+  },
+
+  "milestones": {
+    "_comment": "BUILD_SPEC §6.3 — present, not the centerpiece.",
+    "quitSmokingDate": "2026-07-02"
+  }
+}

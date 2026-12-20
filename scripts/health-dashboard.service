@@ -1,0 +1,23 @@
+# PER-INSTALL FILE — the three values marked below are specific to the owner's Pi.
+# For a SECOND install (e.g. the wife's), change User= and both paths to match her
+# Linux username and install directory BEFORE copying this to /etc/systemd/system/.
+# Quick way on her Pi (run as her user, from her install dir):
+#   sed -e "s/piuser/$USER/g" -e "s#/home/piuser/health-dashboard#$PWD#g" \
+#       scripts/health-dashboard.service | sudo tee /etc/systemd/system/health-dashboard.service
+#   (use a distinct unit name + PORT if both installs share one Pi — BUILD_SPEC §8.3)
+[Unit]
+Description=Health Dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=piuser
+WorkingDirectory=/home/piuser/health-dashboard
+EnvironmentFile=/home/piuser/health-dashboard/config/.env
+ExecStart=/bin/bash -lc 'npx tsx app/backend/server.ts'
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

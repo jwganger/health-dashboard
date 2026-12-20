@@ -1,0 +1,1864 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Health Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  /* "Daily Vitals" look, approved 2026-09-29: cream page, big serif headings,
+     small uppercase mono labels, coloured number tiles, dark attention panel. */
+  :root { color-scheme: light; --bg:#F6F1E7; --card:#FDFAF4; --line:#E6DECF; --rowline:#EDE6D9; --fg:#16232E; --muted:#5B6B72; --accent:#0E6B63; --warn:#A16207;
+          --serif:'Fraunces', Georgia, 'Times New Roman', serif; --mono:'DM Mono', ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing:border-box } body { margin:0; font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  header { max-width:1200px; margin:0 auto; padding:18px 16px 0; cursor:pointer; user-select:none; }
+  header:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
+  h1 { margin:0; font:500 11px/1.4 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .sub { color:var(--muted); font:11px var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .chev { color:var(--muted); font-size:12px; margin-left:4px }
+  main { max-width:1200px; margin:0 auto; padding:10px 16px 40px; display:grid; gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 18px; }
+  .card h2 { margin:0 0 8px; font:600 20px/1.2 var(--serif); color:var(--fg); }
+  .row { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid var(--rowline); }
+  .row:last-child { border:0 } .muted { color:var(--muted) } .warn { color:var(--warn) }
+  .pill { font:500 10px var(--mono); letter-spacing:.08em; text-transform:uppercase; padding:3px 9px; border-radius:99px; background:#EFE8DB; color:var(--muted); white-space:nowrap; align-self:center; }
+  .high { color:#B42318 } .low { color:#B45309 } .in_range { color:#2E7D4F }
+  .back { display:inline-block; margin-top:4px; color:var(--accent); text-decoration:none; cursor:pointer; font:500 12px var(--mono); letter-spacing:.08em; text-transform:uppercase; }
+  .big { font:600 26px var(--serif) }
+  .num { width:120px; text-align:right; background:#fff; color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:6px 9px; font:inherit; }
+  .btn { margin-top:12px; background:var(--accent); color:#fff; border:0; border-radius:99px; padding:10px 18px; font:inherit; font-weight:600; cursor:pointer; }
+  .btn:active { opacity:.8 }
+  .inp { width:100%; background:#fff; color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font:inherit; margin:4px 0; }
+  .addform { display:flex; flex-direction:column; gap:2px; }
+  .link-btn { background:none; border:0; color:var(--accent); cursor:pointer; font:inherit; padding:0; }
+  .mk { display:grid; grid-template-columns:1fr 64px 52px 52px; gap:6px; align-items:center; padding:3px 0; }
+  .mk .nm { font-size:13px } .mk .u { color:var(--muted); font-size:11px }
+  .mini { width:100%; background:#fff; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:5px 6px; font:inherit; font-size:13px; text-align:right; }
+  .cat { color:var(--muted); font:500 11px var(--mono); text-transform:uppercase; letter-spacing:.12em; margin:12px 0 2px; }
+  .mkhead { display:grid; grid-template-columns:1fr 64px 52px 52px; gap:6px; color:var(--muted); font-size:11px; }
+  select, textarea { background:#fff; color:var(--fg); border:1px solid var(--line); border-radius:10px; font:inherit; }
+
+  /* Home screen */
+  .hero h1.t { font:700 52px/0.95 var(--serif); letter-spacing:-.02em; color:var(--fg); text-transform:none; margin:6px 0 10px; }
+  .hero h1.t em { font-style:italic; font-weight:500; color:var(--accent); }
+  .hero p { margin:0 0 12px; color:var(--muted); font-size:15px; max-width:30em; }
+  .sync { display:flex; align-items:center; gap:10px; font:500 11px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
+  .dot { width:8px; height:8px; border-radius:50%; background:#2E7D4F; box-shadow:0 0 0 4px #2E7D4F22; }
+  .dot.stale { background:#B45309; box-shadow:0 0 0 4px #B4530922; }
+  .refresh { margin-left:auto; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:99px; padding:6px 14px; font:500 11px var(--mono); letter-spacing:.1em; text-transform:uppercase; cursor:pointer; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .tiles > :last-child:nth-child(odd) { grid-column:1 / -1 }
+  @media (min-width:820px) { .tiles > :last-child:nth-child(odd) { grid-column:auto } }
+  .tile { position:relative; overflow:hidden; border-radius:16px; padding:14px 16px 16px; color:#fff; cursor:pointer; min-height:128px; }
+  .tile::after { content:''; position:absolute; right:-34px; bottom:-34px; width:110px; height:110px; border-radius:50%; border:1.5px solid #ffffff33; }
+  .tile .lb { font:500 10.5px var(--mono); letter-spacing:.14em; text-transform:uppercase; opacity:.85; }
+  .tile .v { font:700 44px/1 var(--serif); margin:12px 0 6px; letter-spacing:-.02em; }
+  .tile .v small { font-size:20px; font-weight:600; margin-left:2px; }
+  .tile .s { font:500 10.5px var(--mono); letter-spacing:.12em; text-transform:uppercase; opacity:.85; }
+  .eyebrow { font:500 10.5px var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin-bottom:2px; }
+  .card .head { display:flex; justify-content:space-between; align-items:flex-end; gap:8px; margin-bottom:6px; }
+  .card .head h2 { margin:0; }
+  .go { font:500 11px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--accent); cursor:pointer; white-space:nowrap; }
+  .meal .nm { color:var(--muted); font-size:13px; }
+  /* Needs attention: same light card as the rest (owner, 2026-09-29). */
+  .attn { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:18px; padding:16px 18px; }
+  .attn h2 { margin:0; font:600 20px var(--serif); color:var(--fg); }
+  .attn .cnt { font:700 30px var(--serif); color:var(--warn); }
+  .attn .r { display:flex; justify-content:space-between; gap:10px; padding:10px 0; border-top:1px solid var(--rowline); cursor:pointer; }
+  .attn .r .k { font:500 10.5px var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+  .attn .r .x { color:var(--fg); }
+  .attn .r .a { font:500 11px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--accent); white-space:nowrap; align-self:center; }
+  .one { font:500 19px/1.35 var(--serif); margin:4px 0 8px; }
+  .clk { cursor:pointer; }
+  .pair { display:grid; gap:14px; align-items:stretch; }
+  @media (min-width:820px) { .tiles { grid-template-columns:repeat(3,1fr) }
+    .pair { grid-template-columns:1fr 1fr } .pair > :last-child:nth-child(odd) { grid-column:1 / -1 } }
+  @media (max-width:380px) { .hero h1.t { font-size:44px } .tile .v { font-size:38px } }
+</style>
+</head>
+<body>
+<header id="hdr" role="button" tabindex="0" aria-label="Open private weight & body stats" title="Tap for weight &amp; body stats">
+  <h1>Health Dashboard <span class="chev" id="chev">›</span></h1>
+  <div class="sub" id="sub">loading…</div>
+</header>
+<main id="app"></main>
+<script type="module">
+// Dates are ALWAYS the user's local calendar date. toISOString() is UTC and
+// rolled over at 7pm Central, putting evening meals on the next day (fixed
+// 2026-09-24). en-CA formats as YYYY-MM-DD.
+const localToday = () => new Date().toLocaleDateString('en-CA');
+const localAddDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const api = (p) => fetch(p).then(r => r.json());
+const card = (title, inner) => `<section class="card"><h2>${title}</h2>${inner}</section>`;
+let DATA = null, view = 'dashboard';
+
+// A "body" target (weight, goal weight, gap) is private — kept off the main view.
+const isBody = (g) => g && g.target && (g.target.kind === 'body' || /weight/i.test(g.target.label || ''));
+const fmt = (n) => (n === null || n === undefined) ? '—' : (Math.round(n * 10) / 10);
+const BP_COLOR = { normal: '#2E7D4F', elevated: '#A16207', stage1: '#C2410C', stage2: '#C2410C', crisis: '#991B1B' };
+function catBP(sys, dia) {
+  if (sys > 180 || dia > 120) return { level: 'crisis', label: 'Hypertensive crisis' };
+  if (sys >= 140 || dia >= 90) return { level: 'stage2', label: 'Stage 2' };
+  if (sys >= 130 || dia >= 80) return { level: 'stage1', label: 'Stage 1' };
+  if (sys >= 120) return { level: 'elevated', label: 'Elevated' };
+  return { level: 'normal', label: 'Normal' };
+}
+function bpSpark(readings) {
+  if (!readings || readings.length < 2) return '';
+  const pts = readings.slice().reverse(); // history is newest-first; chart oldest→newest
+  const w = 300, h = 70, all = pts.flatMap(r => [r.systolic, r.diastolic]);
+  const min = Math.min(...all), max = Math.max(...all), range = (max - min) || 1, n = pts.length;
+  const X = i => (i / (n - 1)) * w, Y = v => h - 5 - ((v - min) / range) * (h - 10);
+  const line = sel => pts.map((r, i) => `${i === 0 ? 'M' : 'L'}${X(i).toFixed(1)},${Y(sel(r)).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block;margin:6px 0">` +
+    `<path d="${line(r => r.systolic)}" fill="none" stroke="var(--accent)" stroke-width="2"/>` +
+    `<path d="${line(r => r.diastolic)}" fill="none" stroke="#8a8f98" stroke-width="2"/></svg>` +
+    `<div class="row" style="font-size:11px"><span style="color:var(--accent)">— systolic</span><span style="color:#8a8f98">— diastolic</span></div>`;
+}
+
+/* Home screen — "Daily Vitals", approved by the owner 2026-09-29 (mockup v2).
+   Four number tiles, today's food, a dark "needs attention" panel, the coach's
+   one thing, and latest activity. Deliberately NOT here: weight (private page,
+   tap the header) and smoking (the owner asked for it off the home screen). */
+function renderDashboard() {
+  const { meds, wear, day, bp, draws } = DATA;
+  document.getElementById('chev').textContent = '›';
+  document.getElementById('hdr').setAttribute('aria-label', 'Open private weight & body stats');
+  const n0 = (v) => (v == null || isNaN(v)) ? '—' : Math.round(v).toLocaleString();
+  const metric = (k) => ((wear && wear.metrics) || []).find(x => x.key === k);
+
+  // ---- tiles
+  const left = (day && day.target != null) ? day.target - day.total : null;
+  const steps = metric('steps'), sleepH = metric('sleep_hours'), sleepS = metric('sleep_score'); const bb = metric('body_battery'), burn = metric('calories'), actCal = metric('active_calories');
+  const stepTarget = DATA.exercise && DATA.exercise.steps ? DATA.exercise.steps.target : null;
+  const mac = DATA.macros || null;
+  const protein = mac ? mac.totals.protein_g : null, proteinGoal = mac ? mac.goals.protein : null;
+  const tile = (go, color, label, value, unit, sub) =>
+    `<div class="tile" data-go="${go}" style="background:${color}"><div class="lb">${label}</div>` +
+    `<div class="v">${value}${unit ? `<small>${unit}</small>` : ''}</div><div class="s">${sub}</div></div>`;
+  const tiles = `<div class="tiles">` +
+    tile('nutri', '#0E5F5A', left != null && left < 0 ? 'Calories over' : 'Calories left',
+      left == null ? '—' : n0(Math.abs(left)), '', day && day.target != null ? `of ${n0(day.target)} today` : 'no target set') +
+    // Only today's count counts as "today" — an old reading says which day it is.
+    tile('wear', '#1F4C7A', 'Steps', steps && steps.measured_at.slice(0, 10) === localToday() ? n0(steps.value) : '—', '',
+      steps && steps.measured_at.slice(0, 10) !== localToday() ? `no sync today · last ${esc(steps.measured_at.slice(5, 10))}`
+        : stepTarget ? `target ${n0(stepTarget)}` : 'today') +
+    tile('nutri', '#6A3B63', 'Protein', protein == null ? '—' : n0(protein), ' g', proteinGoal ? `of ${n0(proteinGoal)} g` : 'today') +
+    tile('wear', '#3E4A7A', 'Sleep', sleepH ? (Math.round(sleepH.value * 10) / 10) : '—', '',
+      `hours${sleepS ? ' · score ' + Math.round(sleepS.value) : ''}`) +
+    tile('wear', '#8A4B2A', 'Body Battery', bb && bb.measured_at.slice(0, 10) === localToday() ? Math.round(bb.value) : '—', '', 'of 100') +
+    // Garmin's total burn so far today (resting + active); old days show "—".
+    tile('wear', '#5E6B2E', 'Calories burned', burn && burn.measured_at.slice(0, 10) === localToday() ? n0(burn.value) : '—', '',
+      actCal && actCal.measured_at.slice(0, 10) === localToday() ? `${n0(actCal.value)} active` : 'today so far') +
+    `</div>`;
+
+  // ---- hero + sync line
+  const updated = wear && wear.updated;
+  const stale = !updated || (Date.now() - Date.parse(updated)) > 24 * 3600 * 1000;
+  const hero = `<section class="hero">
+      <h1 class="t">Daily<br><em>Vitals</em></h1>
+      <p>What to do today, pulled from your watch, food log and labs.</p>
+      <div class="sync"><span class="dot${stale ? ' stale' : ''}"></span>
+        <span>${updated ? 'Watch synced ' + timeAgo(updated) : 'Watch not synced yet'}</span>
+        <button class="refresh" id="refresh">Refresh</button></div>
+    </section>`;
+
+  // ---- food log
+  const diary = DATA.diary || [];
+  const groups = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snacks', 'Snacks']];
+  const bucket = (c) => (c === 'breakfast' || c === 'lunch' || c === 'dinner') ? c : 'snacks';
+  const mealRows = groups.map(([k, label]) => {
+    const items = diary.filter(e => bucket(e.category) === k);
+    const kcal = items.reduce((s, e) => s + (e.kcal || 0), 0);
+    const names = items.map(e => esc(e.name)).join(', ');
+    return `<div class="row meal clk" data-go="nutri"><div><div>${label}</div>` +
+      `<div class="nm">${names || 'Nothing yet'}</div></div>` +
+      `<span class="${items.length ? '' : 'muted'}">${items.length ? n0(kcal) + ' cal' : '+ add'}</span></div>`;
+  }).join('');
+  const foodCard = `<section class="card"><div class="head"><div><div class="eyebrow">Food log</div>` +
+    `<h2>What you ate today</h2></div><span class="go" data-go="nutri">Open diary ›</span></div>${mealRows}</section>`;
+
+  // ---- needs attention
+  const gd = DATA.guide || null, xs = DATA.exercise || null, pn = DATA.pantry || {};
+  const att = [];
+  (gd && gd.critical || []).forEach(c => att.push(['Lab alert', esc(c.message), 'blood', 'Now']));
+  if (stale) att.push(['Watch', updated ? `Hasn't synced for ${timeAgo(updated).replace(' ago', '')}` : 'Not synced yet', 'wear', 'Check']);
+  if (xs && !xs.today.rest && !xs.today.done)
+    att.push([`Routine · week ${xs.today.week}`, `About ${xs.today.plan.minutes} minutes`, 'exercise', 'Not yet']);
+  ((DATA.labtargets && DATA.labtargets.targets) || []).filter(t => !t.onTrack).forEach(t =>
+    att.push([t.label, t.direction === 'min' ? `So far ${n0(t.today)} of ${n0(t.target)} ${esc(t.unit)}`
+      : `${n0(t.today)} ${esc(t.unit)} — limit ${n0(t.target)}`, 'nutri', t.direction === 'min' ? 'Low' : 'Over']));
+  if (gd && gd.dueExperiments && gd.dueExperiments.length)
+    att.push(['Coach', `${gd.dueExperiments.length} experiment${gd.dueExperiments.length === 1 ? '' : 's'} ready to review`, 'coach', 'Review']);
+  if (pn.pendingOrders) att.push(['Pantry', `${pn.pendingOrders} delivery to approve`, 'pantry', 'Approve']);
+  if ((pn.sealedPacks || []).length) att.push(['Pantry', `${pn.sealedPacks.length} unopened pack${pn.sealedPacks.length === 1 ? '' : 's'} to count`, 'pantry', 'Count']);
+  if (gd && gd.askNext && gd.askNext.length) att.push(['Next blood draw', `Ask for: ${esc(gd.askNext[0].name)}`, 'blood', 'Note']);
+  const attnCard = `<section class="attn"><div class="head" style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px">` +
+    `<div><div class="eyebrow">Needs attention</div><h2>${att.length ? 'Worth a look today' : 'All clear'}</h2></div>` +
+    `<span class="cnt">${att.length}</span></div>` +
+    (att.length ? att.map(([k, x, go, a]) =>
+      `<div class="r" data-go="${go}"><div><div class="k">${k}</div><div class="x">${x}</div></div><span class="a">${a} ›</span></div>`).join('')
+      : `<div class="r" style="cursor:default"><div class="x">Nothing needs you right now.</div></div>`) +
+    `</section>`;
+
+  // ---- the coach's one thing
+  let one = null;
+  if (gd) {
+    if (gd.critical && gd.critical.length) one = gd.critical[0].message;
+    else if ((gd.drift || []).some(d => !/weight/i.test(d.text))) one = gd.drift.find(d => !/weight/i.test(d.text)).text;
+    else if (gd.direction) {
+      // Never the headline or weight lines — they carry weight, which is private.
+      const ls = (gd.direction.lines || []).filter(l => !/weight|lost|\blb\b/i.test(l.text));
+      const pick = ls.find(l => l.tone === 'urgent') || ls.find(l => l.tone === 'warn')
+        || ls.find(l => /^Focus:/.test(l.text)) || ls.find(l => /^Routine/.test(l.text)) || ls[0];
+      one = pick ? pick.text : null;
+    }
+  }
+  const coachCard = `<section class="card"><div class="eyebrow">Coach</div><h2>Today's one thing</h2>` +
+    `<div class="one">${one ? esc(one) : 'Open the coach for today’s plan.'}</div>` +
+    `<span class="go" data-go="coach">See your coach ›</span></section>`;
+
+  // ---- latest activity (meals have no times, so newest-logged first)
+  const act = [];
+  diary.slice(-3).reverse().forEach(e => act.push([esc(e.name), `${n0(e.kcal)} cal · ${esc(e.category)}`, 'nutri']));
+  if (updated) act.push(['Watch sync', timeAgo(updated), 'wear']);
+  if (bp && bp.latest) act.push([`Blood pressure ${bp.latest.systolic}/${bp.latest.diastolic}`,
+    `${bp.latestCategory ? esc(bp.latestCategory.label) + ' · ' : ''}${timeAgo(bp.latest.measured_at)}`, 'bp']);
+  const recentCard = `<section class="card"><div class="eyebrow">Recent</div><h2>Latest activity</h2>` +
+    (act.length ? act.map(([a, b, go]) => `<div class="row clk" data-go="${go}"><span>${a}</span><span class="muted" style="font-size:13px">${b}</span></div>`).join('')
+      : '<div class="muted">Nothing logged yet today.</div>') + `</section>`;
+
+  // ---- yesterday, like the Garmin app's day-before breakdown
+  const y = DATA.yday || {}, yf = DATA.yfood || null;
+  const yRow = (label, val) => `<div class="row"><span class="muted">${label}</span><span>${val}</span></div>`;
+  const yRows = [
+    y.steps != null && yRow('Steps', n0(y.steps) + (y.distance_mi != null ? ` <span class="muted" style="font-size:13px">· ${y.distance_mi} mi</span>` : '')),
+    y.calories != null && yRow('Calories burned', n0(y.calories) + (y.active_calories != null ? ` <span class="muted" style="font-size:13px">· ${n0(y.active_calories)} active</span>` : '')),
+    yf && yf.total ? yRow('Calories eaten', `${n0(yf.total)} <span class="muted" style="font-size:13px">of ${n0(yf.target)}</span>`) : false,
+    y.sleep_hours != null && yRow('Sleep', `${Math.round(y.sleep_hours * 10) / 10} h` + (y.sleep_score != null ? ` <span class="muted" style="font-size:13px">· score ${Math.round(y.sleep_score)}</span>` : '')),
+    y.resting_hr != null && yRow('Resting heart rate', `${Math.round(y.resting_hr)} bpm`),
+    y.stress != null && yRow('Average stress', Math.round(y.stress)),
+    y.bb_high != null && yRow('Body Battery', y.bb_low != null && y.bb_low !== y.bb_high ? `${Math.round(y.bb_high)} high · ${Math.round(y.bb_low)} low` : Math.round(y.bb_high)),
+  ].filter(Boolean).join('');
+  const ydate = y.date ? new Date(y.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) : '';
+  const yCard = `<section class="card clk" data-go="wear"><div class="eyebrow">Yesterday${ydate ? ' · ' + esc(ydate) : ''}</div><h2>How the day went</h2>` +
+    (yRows || '<div class="muted">No watch data for yesterday.</div>') + `</section>`;
+
+  // ---- everything else, one tap away
+  const latestDraw = (draws || [])[0];
+  const link = (go, label, status) =>
+    `<div class="row clk" data-go="${go}"><span>${label}</span><span class="muted" style="font-size:13px">${status || ''} <span class="go">›</span></span></div>`;
+  const moreCard = `<section class="card"><div class="eyebrow">More</div><h2>Everything else</h2>` +
+    link('exercise', 'Routine', xs && xs.today.done ? 'done today' : '') +
+    link('recipes', 'Recipes', '') +
+    link('pantry', 'Pantry &amp; shopping list', '') +
+    link('blood', 'Bloodwork', latestDraw ? 'last ' + latestDraw.date : '') +
+    link('bp', 'Blood pressure', '') +
+    link('meds', 'Meds &amp; supplements', meds ? `${meds.current.length} active` : '') +
+    link('wear', 'Watch data', '') +
+    link('trends', 'Charts', '') +
+    link('private', 'Weight &amp; body', 'private') + `</section>`;
+
+  const app = document.getElementById('app');
+  app.innerHTML = hero + tiles + `<div class="pair">${foodCard + attnCard + coachCard + recentCard + yCard + moreCard}</div>`;
+  app.querySelectorAll('[data-go]').forEach(el => { el.onclick = (e) => { e.stopPropagation(); show(el.dataset.go); }; });
+  const rf = document.getElementById('refresh');
+  if (rf) rf.onclick = () => { rf.textContent = 'Loading…'; load(); };
+}
+
+async function renderPrivate() {
+  const g = DATA.goals.find(isBody) || null;
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  const [stats, bc, proj] = await Promise.all([api('/api/weight/stats'), api('/api/body'), api('/api/projection')]);
+  const cur = (g && g.current != null) ? g.current : '';
+  const goal = (g && g.target && g.target.target_value != null) ? g.target.target_value : '';
+  const eta = (g && g.projected_days_to_goal != null) ? ` · ETA ~${Math.round(g.projected_days_to_goal)} days` : '';
+  const inner = `
+    <div class="row"><span>Current weight</span><input id="w-cur" class="num" type="number" step="0.1" inputmode="decimal" value="${cur}"></div>
+    <div class="row"><span>Goal weight</span><input id="w-goal" class="num" type="number" step="0.1" inputmode="decimal" value="${goal}"></div>
+    <div class="row"><span>To go</span><span class="big" id="w-togo">—</span></div>
+    <div class="row"><span>Lost so far</span><span class="in_range">${stats.lost != null ? stats.lost + ' lb' : '—'}${stats.highest != null ? ` <span class="muted" style="font-size:11px">(from ${stats.highest})</span>` : ''}</span></div>
+    ${stats.days != null ? `<div class="row"><span>Time to lose it</span><span>${stats.days} days</span></div>` : ''}
+    ${stats.perDay != null ? `<div class="row"><span>Avg loss / day</span><span>${stats.perDay} lb/day</span></div>` : ''}
+    <div class="row"><span>Trend</span><span class="muted">${g ? g.trend + eta : '—'}</span></div>
+    <button id="w-save" class="btn">Save</button>
+    <span class="muted" id="w-msg" style="margin-left:10px"></span>`;
+  const bcRows = (bc.metrics && bc.metrics.length)
+    ? bc.metrics.map(mt => `<div class="row"><span>${mt.name}</span><span>${mt.value}${mt.unit === '%' ? '%' : (mt.unit ? ' ' + mt.unit : '')}</span></div>`).join('') +
+      `<div class="row"><span class="muted" style="font-size:11px">${bc.note}</span><span class="muted" style="font-size:11px">as of ${bc.metrics[0].measured_at}</span></div>`
+    : `<div class="muted">${bc.note}</div>`;
+  const ps = proj.settings || {};
+  const totalIn = ps.heightCm ? ps.heightCm / 2.54 : null;
+  const ft = totalIn ? Math.floor(totalIn / 12) : '';
+  const inch = totalIn ? Math.round(totalIn - Math.floor(totalIn / 12) * 12) : '';
+  const actOpts = [[1.2, 'Sedentary'], [1.375, 'Light'], [1.55, 'Moderate'], [1.725, 'Very active'], [1.9, 'Extra active']]
+    .map(a => `<option value="${a[0]}"${(ps.activity || 1.55) == a[0] ? ' selected' : ''}>${a[1]}</option>`).join('');
+  let projBody;
+  if (proj.ready) {
+    const rows = proj.horizons.map(h => `<div class="row"><span>${h.label}</span><span class="big" style="font-size:16px">${h.weightLb} lb</span></div>`).join('');
+    const customRow = proj.custom ? `<div class="row"><span>${proj.custom.date}</span><span>${proj.custom.weightLb} lb</span></div>` : '';
+    // Milestones sit above the goal row — they're the ones you actually reach.
+    const msRows = (proj.milestones || []).map(ms => ms.reached
+      ? `<div class="row"><span>${ms.label}</span><span class="in_range">already there ✓</span></div>`
+      : `<div class="row"><span>${ms.label}</span><span class="in_range">${ms.date || 'not at this pace'}</span></div>`).join('');
+    const goalRow = (proj.goalWeightLb != null)
+      ? `<div class="row"><span>Reach goal (${proj.goalWeightLb} lb)</span><span class="in_range">${proj.goalDate || 'not at this pace'}</span></div>` : '';
+    const basis = `<div class="muted" style="font-size:11px;margin-top:6px">Based on ~${proj.avgIntake} cal/day eaten vs ~${proj.expenditure} burned (${proj.expenditureSource === 'garmin' ? 'from Garmin' : 'estimated'}) — a ${proj.dailyGapKcal > 0 ? '+' : ''}${proj.dailyGapKcal} cal/day ${proj.dailyGapKcal <= 0 ? 'deficit' : 'surplus'}. Body-adapting estimate, not a promise.</div>`;
+    projBody = rows + customRow + msRows + goalRow + basis;
+  } else {
+    projBody = `<div class="muted">${proj.reason || 'Not enough data yet.'}</div>`;
+  }
+  const projForm =
+    `<div class="cat" style="margin-top:10px">Your details</div>` +
+    `<div class="row"><span>Height</span><span><input id="pj-ft" class="num" type="number" inputmode="numeric" placeholder="ft" value="${ft}" style="width:52px"> <input id="pj-in" class="num" type="number" inputmode="numeric" placeholder="in" value="${inch}" style="width:52px"></span></div>` +
+    `<div class="row"><span>Age</span><input id="pj-age" class="num" type="number" inputmode="numeric" value="${ps.age ?? ''}"></div>` +
+    `<div class="row"><span>Sex</span><select id="pj-sex" class="inp"><option value="male"${ps.sex !== 'female' ? ' selected' : ''}>Male</option><option value="female"${ps.sex === 'female' ? ' selected' : ''}>Female</option></select></div>` +
+    `<div class="row"><span>Activity <span class="muted" style="font-size:11px">(if no watch data)</span></span><select id="pj-act" class="inp">${actOpts}</select></div>` +
+    `<div class="row"><span>Custom date</span><input id="pj-date" type="date" value="${ps.customDate || ''}"></div>` +
+    `<button id="pj-save" class="btn">Save &amp; project</button><span class="muted" id="pj-msg" style="margin-left:10px"></span>`;
+  document.getElementById('app').innerHTML =
+    card('Weight &amp; body (private)', inner) +
+    card('Body composition', bcRows) +
+    card('Projection', projBody + projForm) +
+    `<a class="back" id="back">‹ Back to dashboard</a>`;
+  const curEl = document.getElementById('w-cur'), goalEl = document.getElementById('w-goal'), togo = document.getElementById('w-togo');
+  const recompute = () => {
+    const c = parseFloat(curEl.value), go = parseFloat(goalEl.value);
+    togo.textContent = (isFinite(c) && isFinite(go)) ? fmt(c - go) : '—';
+  };
+  curEl.oninput = recompute; goalEl.oninput = recompute; recompute();
+  document.getElementById('back').onclick = () => show('dashboard');
+  document.getElementById('w-save').onclick = async () => {
+    const c = parseFloat(curEl.value), go = parseFloat(goalEl.value), msg = document.getElementById('w-msg');
+    const post = (url, value) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ value }) });
+    msg.textContent = 'Saving…';
+    try {
+      if (isFinite(c)) await post('/api/weight', c);
+      if (isFinite(go)) await post('/api/weight/goal', go);
+      DATA.goals = await api('/api/goals');
+      recompute();
+      msg.textContent = 'Saved ✓';
+    } catch (e) { msg.textContent = 'Save failed: ' + e; }
+  };
+  document.getElementById('pj-save').onclick = async () => {
+    const ftv = parseFloat(document.getElementById('pj-ft').value), inv = parseFloat(document.getElementById('pj-in').value);
+    const heightCm = (isFinite(ftv) || isFinite(inv)) ? Math.round(((isFinite(ftv) ? ftv : 0) * 12 + (isFinite(inv) ? inv : 0)) * 2.54 * 10) / 10 : null;
+    const ageV = parseInt(document.getElementById('pj-age').value, 10);
+    const pmsg = document.getElementById('pj-msg'); pmsg.textContent = 'Saving…';
+    const body = {
+      heightCm, age: isFinite(ageV) ? ageV : null,
+      sex: document.getElementById('pj-sex').value,
+      activity: parseFloat(document.getElementById('pj-act').value),
+      customDate: document.getElementById('pj-date').value || null,
+    };
+    try { await fetch('/api/projection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); renderPrivate(); }
+    catch (e) { pmsg.textContent = 'Save failed: ' + e; }
+  };
+}
+
+async function refreshMeds() { DATA.meds = await api('/api/meds'); renderMeds(); }
+function renderMeds() {
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  const active = DATA.meds.current || [];
+  const list = (arr) => arr.length ? arr.map(d =>
+    `<div class="row"><span>${d.name}${d.dose ? ` · <span class="muted">${d.dose}</span>` : ''}</span><button class="link-btn" data-stop="${d.id}">stop</button></div>`).join('')
+    : '<div class="muted">None yet.</div>';
+  const form = `
+    <div class="addform">
+      <input id="m-name" class="inp" type="text" placeholder="Name (e.g. Lisinopril)">
+      <input id="m-dose" class="inp" type="text" placeholder="Dose (e.g. 10 mg, once daily)">
+      <select id="m-kind" class="inp"><option value="med">Medication</option><option value="supplement">Supplement</option></select>
+      <button id="m-add" class="btn">Add</button>
+      <span class="muted" id="m-msg" style="margin-left:10px"></span>
+    </div>`;
+  document.getElementById('app').innerHTML =
+    card('Medications', list(active.filter(d => d.kind === 'med'))) +
+    card('Supplements', list(active.filter(d => d.kind === 'supplement'))) +
+    card('Add a med or supplement', form) +
+    `<a class="back" id="back">‹ Back to dashboard</a>`;
+  document.getElementById('back').onclick = () => show('dashboard');
+  document.querySelectorAll('[data-stop]').forEach(b => b.onclick = async () => {
+    await fetch('/api/meds/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: Number(b.getAttribute('data-stop')) }) });
+    await refreshMeds();
+  });
+  document.getElementById('m-add').onclick = async () => {
+    const name = document.getElementById('m-name').value.trim();
+    const dose = document.getElementById('m-dose').value.trim();
+    const kind = document.getElementById('m-kind').value;
+    const msg = document.getElementById('m-msg');
+    if (!name) { msg.textContent = 'Enter a name.'; return; }
+    msg.textContent = 'Adding…';
+    try {
+      await fetch('/api/meds', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind, name, dose, start_date: localToday() }) });
+      await refreshMeds();
+    } catch (e) { msg.textContent = 'Add failed: ' + e; }
+  };
+}
+
+/* ---------- bloodwork ---------- */
+let PANELS = null;
+const CAT_LABEL = { lipid: 'Lipid panel', metabolic: 'Metabolic panel', cbc: 'CBC', thyroid: 'Thyroid', vitamin: 'Vitamins', other: 'Other' };
+async function renderBlood() {
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  if (!PANELS) PANELS = await api('/api/bloodwork/panels');
+  const draws = DATA.draws || [];
+  const cats = {};
+  for (const p of PANELS) (cats[p.category] = cats[p.category] || []).push(p);
+  const head = `<div class="mkhead"><span>Marker</span><span>Value</span><span>Low</span><span>High</span></div>`;
+  let formRows = '';
+  for (const cat of Object.keys(cats)) {
+    formRows += `<div class="cat">${CAT_LABEL[cat] || cat}</div>` + head;
+    for (const p of cats[cat]) {
+      formRows += `<div class="mk">` +
+        `<span class="nm">${p.name} <span class="u">${p.unit}</span></span>` +
+        `<input class="mini" data-k="${p.key}" data-f="v" type="number" step="any" inputmode="decimal">` +
+        `<input class="mini" data-k="${p.key}" data-f="lo" type="number" step="any" value="${p.default_low ?? ''}">` +
+        `<input class="mini" data-k="${p.key}" data-f="hi" type="number" step="any" value="${p.default_high ?? ''}">` +
+        `</div>`;
+    }
+  }
+  const today = localToday();
+  const form =
+    `<input id="bw-date" class="inp" type="date" value="${today}">` +
+    `<input id="bw-src" class="inp" type="text" placeholder="Lab / source (e.g. Quest)" value="Quest">` +
+    formRows +
+    `<button id="bw-save" class="btn">Save draw</button><span class="muted" id="bw-msg" style="margin-left:10px"></span>`;
+  const drawList = draws.length ? draws.map(d =>
+    `<div class="row" data-draw="${d.id}" style="cursor:pointer"><span>${d.date} · ${d.source}</span><span class="muted">${d.marker_count} markers ›</span></div>`).join('')
+    : '<div class="muted">No draws yet — add your first below.</div>';
+  document.getElementById('app').innerHTML =
+    card('Recent draws', drawList + `<div id="bw-detail"></div>`) +
+    card('Doctor visit', `<div class="row"><span class="muted">One page with your labs, meds, vitals &amp; body comp</span>` +
+      `<a href="/print/summary" target="_blank" rel="noopener" style="color:var(--accent)">Open summary ›</a></div>` +
+      `<div class="muted" style="font-size:11px">Opens a printable page — use your browser's Print / Save as PDF.</div>`) +
+    card('Log a blood draw', form) +
+    `<a class="back" id="back">‹ Back to dashboard</a>`;
+  document.getElementById('back').onclick = () => show('dashboard');
+  document.querySelectorAll('[data-draw]').forEach(el => el.onclick = () => showDraw(Number(el.getAttribute('data-draw'))));
+  document.getElementById('bw-save').onclick = saveDraw;
+  if (draws.length) showDraw(draws[0].id);
+}
+// One marker's history: green reference band, value line, dots colored by flag.
+function markerChart(points) {
+  const w = 300, h = 80;
+  if (!points || !points.length) return '';
+  const last = points[points.length - 1];
+  const lo = last.ref_low, hi = last.ref_high;
+  const ys = points.map(p => p.value).concat([lo, hi].filter(v => v != null));
+  let min = Math.min(...ys), max = Math.max(...ys); if (min === max) { min -= 1; max += 1; } const range = (max - min) || 1;
+  const n = points.length;
+  const X = i => n === 1 ? w / 2 : (i / (n - 1)) * w;
+  const Y = v => h - 6 - ((v - min) / range) * (h - 12);
+  let band = '';
+  if (lo != null || hi != null) {
+    const yTop = Y(hi != null ? hi : max), yBot = Y(lo != null ? lo : min);
+    band = `<rect x="0" y="${Math.min(yTop, yBot).toFixed(1)}" width="${w}" height="${Math.max(1, Math.abs(yBot - yTop)).toFixed(1)}" fill="#2E7D4F" opacity="0.12"/>`;
+  }
+  const dotColor = f => f === 'in_range' ? '#2E7D4F' : (f === 'unknown' ? '#8a8f98' : '#C2410C');
+  const dpath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${X(i).toFixed(1)},${Y(p.value).toFixed(1)}`).join(' ');
+  const path = n > 1 ? `<path d="${dpath}" fill="none" stroke="var(--accent)" stroke-width="2"/>` : '';
+  const dots = points.map((p, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.value).toFixed(1)}" r="2.5" fill="${dotColor(p.flag)}"/>`).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block;margin:4px 0">${band}${path}${dots}</svg>`;
+}
+async function showDraw(id) {
+  const d = await api('/api/bloodwork/draw?id=' + id);
+  const box = document.getElementById('bw-detail');
+  if (!box) return;
+  if (!d || d.error || !d.markers) { box.innerHTML = '<div class="muted">Could not load that draw.</div>'; return; }
+  const cls = { high: 'high', low: 'low', in_range: 'in_range', unknown: 'muted' };
+  const delta = m => {
+    if (m.delta == null) return '';
+    const a = Math.round(m.delta * 100) / 100;
+    const arrow = a < 0 ? '↓' : (a > 0 ? '↑' : '→');
+    return ` <span class="muted" style="font-size:11px">${arrow}${Math.abs(a)} since last</span>`;
+  };
+  box.innerHTML = `<div class="cat">${d.date} · ${d.source}</div>` + d.markers.map(m =>
+    `<div class="row mkrow" data-key="${m.key}" style="cursor:pointer"><span>${m.name} <span class="muted" style="font-size:11px">›</span></span>` +
+    `<span class="${cls[m.flag]}">${m.value} ${m.unit}${m.flag === 'in_range' || m.flag === 'unknown' ? '' : ' · ' + m.flag}${delta(m)}</span></div>` +
+    `<div class="mkhist" data-for="${m.key}"></div>`).join('');
+  box.querySelectorAll('.mkrow').forEach(el => el.onclick = async () => {
+    const key = el.getAttribute('data-key');
+    const hist = box.querySelector(`.mkhist[data-for="${key}"]`);
+    if (hist.innerHTML) { hist.innerHTML = ''; return; } // tap again to collapse
+    const mh = await api('/api/bloodwork/marker?key=' + encodeURIComponent(key));
+    if (!mh || !mh.points || !mh.points.length) { hist.innerHTML = '<div class="muted" style="font-size:12px">No history yet.</div>'; return; }
+    const lp = mh.points[mh.points.length - 1];
+    const rangeTxt = (lp.ref_low != null || lp.ref_high != null) ? `normal ${lp.ref_low ?? ''}–${lp.ref_high ?? ''} ${mh.unit}` : '';
+    hist.innerHTML = markerChart(mh.points) +
+      `<div class="row" style="font-size:11px"><span class="muted">${mh.points[0].date} → ${lp.date}</span><span class="muted">${rangeTxt}</span></div>`;
+  });
+}
+async function saveDraw() {
+  const date = document.getElementById('bw-date').value;
+  const source = document.getElementById('bw-src').value.trim() || 'Lab';
+  const msg = document.getElementById('bw-msg');
+  const markers = [];
+  PANELS.forEach(p => {
+    const v = document.querySelector(`[data-k="${p.key}"][data-f="v"]`).value;
+    if (v === '' || isNaN(parseFloat(v))) return;
+    const lo = document.querySelector(`[data-k="${p.key}"][data-f="lo"]`).value;
+    const hi = document.querySelector(`[data-k="${p.key}"][data-f="hi"]`).value;
+    markers.push({ key: p.key, value: parseFloat(v), ref_low: lo === '' ? null : parseFloat(lo), ref_high: hi === '' ? null : parseFloat(hi) });
+  });
+  if (!markers.length) { msg.textContent = 'Enter at least one value.'; return; }
+  msg.textContent = 'Saving…';
+  try {
+    await fetch('/api/bloodwork/draws', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date, source, markers }) });
+    DATA.draws = await api('/api/bloodwork/draws');
+    DATA.sugg = await api('/api/supplements/suggestions');
+    renderBlood();
+  } catch (e) { msg.textContent = 'Save failed: ' + e; }
+}
+
+/* ---------- nutrition (MyFitnessPal-style food diary) ---------- */
+let NSEC = 'breakfast';
+let NDATE = localToday(); // selected day on the Nutrition page
+const ndAddDays = (iso, n) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+async function renderNutri() {
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  const date = NDATE;
+  const today = localToday();
+  const isToday = date === today;
+  const [day, macros, week, cheat, diary, plan, fav, labt, recent] = await Promise.all([
+    api('/api/calories/day?date=' + date), api('/api/nutrition/macros?date=' + date), api('/api/calories/week?date=' + date),
+    api('/api/calories/cheat?date=' + date), api('/api/nutrition/diary?date=' + date), api('/api/nutrition/plan'),
+    api('/api/nutrition/favorites'), api('/api/nutrition/lab-targets?date=' + date),
+    api('/api/nutrition/recent?limit=15').catch(() => []),
+  ]);
+  // Daily targets driven by your latest bloodwork / BP — only shown when a result drives one.
+  const labInner = (labt && labt.targets && labt.targets.length)
+    ? labt.targets.map(t =>
+        `<div class="row"><span>${t.label} <span class="muted" style="font-size:11px">${t.direction === 'max' ? 'keep under' : 'aim for'} ${t.target}${t.unit}</span></span>` +
+        `<span class="${t.onTrack ? 'in_range' : 'high'}">${t.today}${t.unit}</span></div>`).join('') +
+      `<div class="muted" style="font-size:11px;margin-top:6px">Because: ${labt.drivers.join(' · ')}${labt.drawDate ? ` (draw ${labt.drawDate})` : ''}</div>` +
+      `<div class="muted" style="font-size:11px">General dietary guidance, not medical advice — worth discussing with your doctor.</div>`
+    : '';
+  const dlabel = new Date(date + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const dayNav = card('Day',
+    `<div class="row"><button id="nd-prev" class="link-btn" style="color:var(--accent)">‹ Prev day</button>` +
+    `<input id="nd-date" type="date" value="${date}" max="${today}" style="width:auto">` +
+    `<button id="nd-next" class="link-btn" style="color:var(--accent)"${isToday ? ' disabled' : ''}>Next day ›</button></div>` +
+    (isToday ? '<div class="muted" style="font-size:11px">Editing today. Use ‹ Prev day to go back and adjust an earlier day.</div>'
+             : `<div class="row"><span class="muted">Editing ${dlabel}</span><button id="nd-today" class="link-btn" style="color:var(--accent)">Jump to today ›</button></div>`));
+  const rem = day.target - day.total;
+  const todayCard =
+    `<div class="row"><span>Budget</span><span>${day.target} cal</span></div>` +
+    `<div class="row"><span>Eaten</span><span>${day.total} cal</span></div>` +
+    `<div class="row"><span>Remaining</span><span class="big ${rem < 0 ? 'high' : 'in_range'}">${rem} cal</span></div>` +
+    `<div class="muted" style="margin:4px 0 8px">Budget rolls over across the week (goal ${day.goal}/day).</div>` +
+    `<div class="row"><span>Protein</span><span>${macros.totals.protein_g} / ${macros.goals.protein} g</span></div>` +
+    `<div class="row"><span>Carbs</span><span>${macros.totals.carbs_g} / ${macros.goals.carbs} g</span></div>` +
+    `<div class="row"><span>Fat</span><span>${macros.totals.fat_g} / ${macros.goals.fat} g</span></div>`;
+  const sections = ['breakfast', 'lunch', 'dinner', 'snack'];
+  const addCard =
+    `<div class="addform">` +
+    `<select id="n-sec" class="inp">${sections.map(s => `<option value="${s}" ${s === NSEC ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select>` +
+    `<input id="n-q" class="inp" type="text" placeholder="Search a food, or scan/enter a barcode…">` +
+    `<button id="n-search" class="btn">Search</button>` +
+    `<div id="n-results"></div>` +
+    `<div id="n-pick"></div>` +
+    `<div class="muted" style="margin:8px 0 2px">or quick add (type the totals yourself):</div>` +
+    `<input id="n-name" class="inp" type="text" placeholder="Food name">` +
+    `<div class="mk"><span class="nm">cal · protein · carbs</span>` +
+    `<input id="n-kcal" class="mini" type="number" step="any" placeholder="cal">` +
+    `<input id="n-p" class="mini" type="number" step="any" placeholder="P">` +
+    `<input id="n-c" class="mini" type="number" step="any" placeholder="C"></div>` +
+    `<input id="n-f" class="inp" type="number" step="any" placeholder="fat (g)">` +
+    `<button id="n-add" class="btn">Add to diary</button><button id="n-dish" class="link-btn" style="color:var(--accent);margin-left:12px">+ Dish</button><span class="muted" id="n-msg" style="margin-left:10px"></span>` +
+    `<div class="cat" style="margin-top:12px">Build a dish</div>` +
+    `<div class="muted" style="font-size:11px">Add foods (from a search result or quick add) with “+ Dish”, then name it and save as a favorite.</div>` +
+    `<div id="dish-panel"></div>` +
+    `</div>`;
+  const diaryCard = sections.map(s => {
+    const items = diary.filter(e => e.category === s);
+    const sub = items.reduce((a, e) => a + e.kcal, 0);
+    const rows = items.length
+      ? items.map(e => `<div class="row"><span><button class="link-btn" data-edit="${e.id}" style="color:inherit;text-align:left">${esc(e.name)}</button> <span class="muted">${e.kcal} cal</span></span><button class="link-btn" data-del="${e.id}">×</button></div>`).join('')
+      : '<div class="muted">—</div>';
+    return `<div class="cat" style="display:flex;justify-content:space-between"><span>${cap(s)} · ${sub} cal</span>` +
+      `<button class="link-btn" data-copy="${s}" style="color:var(--accent);font-size:11px;text-transform:none;letter-spacing:0">copy from yesterday</button></div>${rows}`;
+  }).join('');
+  const weekCard =
+    week.days.map(d => `<div class="row"><span>${d.day}</span><span class="${d.delta > 0 ? 'high' : d.delta < 0 ? 'in_range' : 'muted'}">${d.consumed} / ${d.target}</span></div>`).join('') +
+    `<div class="row"><span>Week total</span><span>${week.weekTotal} / ${week.budget}</span></div>` +
+    `<div class="${cheat.earned ? 'in_range' : 'warn'}" style="margin-top:6px">${cheat.message}</div>`;
+  const planCard =
+    plan.days.map(d => `<div class="row"><span>${d.date}</span><span class="muted">${d.meals.map(mm => mm.name).join(' · ')}</span></div>`).join('') +
+    `<div class="muted" style="margin-top:6px">Grocery items: ${plan.grocery.length}</div>` +
+    (plan.steering_notes.length ? `<div class="warn" style="margin-top:4px">${plan.steering_notes.join(' ')}</div>` : '');
+  // Recent foods — the MyFitnessPal habit: what you usually eat, one tap away.
+  const recentCard = (recent && recent.length)
+    ? recent.map((x, i) => `<div class="row"><span><button class="link-btn" data-recent="${i}" style="color:var(--accent)">+ add</button> ${esc(x.name)} <span class="muted">${x.kcal} cal${x.times > 1 ? ' · had ' + x.times + '×' : ''}</span></span></div>`).join('') +
+      `<div class="muted" style="font-size:11px;margin-top:4px">Adds to the meal picked below (${cap(NSEC)}). Tap a diary entry afterwards to change the amount.</div>`
+    : '<div class="muted">Foods you log will show up here for one-tap adding.</div>';
+  const favCard = fav.length
+    ? fav.map(x => `<div class="row"><span><button class="link-btn" data-fav="${x.id}" style="color:var(--accent)">+ add</button> ${x.name} <span class="muted">${x.kcal} cal</span></span><button class="link-btn" data-favdel="${x.id}">×</button></div>`).join('')
+    : '<div class="muted">No favorites yet — build a dish in “Add food” and save it.</div>';
+  document.getElementById('app').innerHTML =
+    dayNav + card(isToday ? 'Today' : dlabel, todayCard) +
+    (labInner ? card('From your bloodwork', labInner) : '') +
+    card('Recent foods (one tap)', recentCard) + card('Add food', addCard) + card('Food diary', diaryCard) +
+    card('Favorites', favCard) +
+    card('This week', weekCard) + card('Meal plan', planCard) +
+    `<a class="back" id="back">‹ Back to dashboard</a>`;
+  document.getElementById('back').onclick = () => show('dashboard');
+  const ndSet = (d) => { NDATE = d; renderNutri(); };
+  document.getElementById('nd-prev').onclick = () => ndSet(ndAddDays(date, -1));
+  const ndNext = document.getElementById('nd-next'); if (ndNext && !isToday) ndNext.onclick = () => ndSet(ndAddDays(date, 1));
+  document.getElementById('nd-date').onchange = (e) => { if (e.target.value) ndSet(e.target.value); };
+  const ndToday = document.getElementById('nd-today'); if (ndToday) ndToday.onclick = () => ndSet(today);
+  document.getElementById('n-sec').onchange = (e) => { NSEC = e.target.value; };
+  document.getElementById('n-search').onclick = nutriSearch;
+  document.getElementById('n-q').onkeydown = (e) => { if (e.key === 'Enter') nutriSearch(); };
+  document.getElementById('n-add').onclick = nutriQuickAdd;
+  document.getElementById('n-dish').onclick = quickAddToDish;
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    await fetch('/api/nutrition/meal/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: Number(b.getAttribute('data-del')) }) });
+    renderNutri();
+  });
+  document.querySelectorAll('[data-fav]').forEach(b => b.onclick = async () => {
+    const x = fav.find(f => f.id === Number(b.getAttribute('data-fav')));
+    await fetch('/api/nutrition/meal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date: NDATE, name: x.name, category: NSEC, totals: { kcal: x.kcal, protein_g: x.protein_g, carbs_g: x.carbs_g, fat_g: x.fat_g } }) });
+    renderNutri();
+  });
+  document.querySelectorAll('[data-recent]').forEach(b => b.onclick = async () => {
+    const x = recent[Number(b.getAttribute('data-recent'))];
+    await jpost('/api/nutrition/meal', { date: NDATE, name: x.name, category: NSEC, totals: {
+      kcal: x.kcal, protein_g: x.protein_g, carbs_g: x.carbs_g, fat_g: x.fat_g,
+      fiber_g: x.fiber_g, sugar_g: x.sugar_g, sodium_mg: x.sodium_mg } });
+    renderNutri();
+  });
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    const sec = b.getAttribute('data-copy');
+    const r = await jpost('/api/nutrition/copy', { from: ndAddDays(date, -1), to: date, category: sec });
+    if (!r.copied) alert('Nothing was logged for ' + sec + ' yesterday.');
+    renderNutri();
+  });
+  document.querySelectorAll('[data-edit]').forEach(b => b.onclick = async () => {
+    const id = Number(b.getAttribute('data-edit'));
+    const e = diary.find(x => x.id === id);
+    const v = prompt(`How much of "${e.name}" did you actually have?\n\n1 = as logged (${e.kcal} cal)\n0.5 = half · 1.5 = half again · 2 = double`, '1');
+    const scale = parseFloat(v);
+    if (!isFinite(scale) || scale <= 0 || scale === 1) return;
+    await jpost('/api/nutrition/meal/update', { id, scale });
+    renderNutri();
+  });
+  document.querySelectorAll('[data-favdel]').forEach(b => b.onclick = async () => {
+    await fetch('/api/nutrition/favorites/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: Number(b.getAttribute('data-favdel')) }) });
+    renderNutri();
+  });
+  renderDishPanel();
+}
+async function nutriSearch() {
+  const q = document.getElementById('n-q').value.trim();
+  const box = document.getElementById('n-results');
+  if (!q) return;
+  box.innerHTML = '<div class="muted">Searching…</div>';
+  let results = [];
+  try {
+    if (/^\d{6,}$/.test(q)) { const one = await api('/api/foods/barcode?code=' + encodeURIComponent(q)); results = one && one.name ? [one] : []; }
+    else results = await api('/api/foods/search?q=' + encodeURIComponent(q));
+  } catch (e) { box.innerHTML = '<div class="muted">Search failed.</div>'; return; }
+  if (!results || !results.length) { box.innerHTML = '<div class="muted">No matches. (Text search needs the free USDA key on the Pi; barcodes work now.) Use quick add below.</div>'; return; }
+  // Show everything we got, in a scrollable list. This used to be capped at 8,
+  // which is the single biggest reason food search felt thin next to MyFitnessPal.
+  box.innerHTML =
+    `<div class="muted" style="font-size:11px;margin-bottom:4px">${results.length} result${results.length === 1 ? '' : 's'}</div>` +
+    `<div style="max-height:340px; overflow-y:auto; -webkit-overflow-scrolling:touch">` +
+    results.map((f, i) => `<div class="row" data-food="${i}" style="cursor:pointer"><span>${f.name}${f.brand ? ` <span class="muted">${f.brand}</span>` : ''}</span><span class="muted">${f.kcal} cal/${f.serving} ›</span></div>`).join('') +
+    `</div>`;
+  box.querySelectorAll('[data-food]').forEach(el => el.onclick = () => showPick(results[Number(el.getAttribute('data-food'))]));
+}
+const r1 = (x) => Math.round(x * 10) / 10;
+// Measurement units → grams (food data is per 100 g). 'each'/'cup' use typical weights.
+const UNITS = [
+  { id: 'oz', label: 'ounces (meat, fish, cheese…)', g: 28.3495, word: 'oz' },
+  { id: 'each', label: 'each — egg (≈ 50 g)', g: 50, word: 'each' },
+  { id: 'cup_rice', label: 'cup — rice / grains / pasta', g: 158, word: 'cup' },
+  { id: 'cup_veg', label: 'cup — vegetables', g: 100, word: 'cup' },
+  { id: 'g', label: 'grams', g: 1, word: 'g' },
+];
+function guessUnit(name) {
+  const n = (name || '').toLowerCase();
+  if (/\begg/.test(n)) return 'each';
+  if (/rice|pasta|noodle|spaghetti|\boat|cereal|quinoa|grain|lentil|\bbean/.test(n)) return 'cup_rice';
+  if (/broccoli|spinach|lettuce|greens|vegetable|\bpea|carrot|cauliflower|\bcorn|salad|cabbage|zucchini|squash/.test(n)) return 'cup_veg';
+  return 'oz';
+}
+// Serving editor: pick the unit (oz / each / cup), then how many — see per-unit + total.
+function showPick(f) {
+  const pick = document.getElementById('n-pick');
+  // The label's own serving ("1 bar", "2 tbsp") goes first and is the default
+  // when the food database has it — no guessing ounces (2026-09-24).
+  const units = f.servingGrams
+    ? [{ id: 'label', label: `1 serving — ${f.servingLabel} (${f.servingGrams} g)`, g: f.servingGrams, word: 'serving' }, ...UNITS]
+    : UNITS;
+  const defUnit = f.servingGrams ? 'label' : guessUnit(f.name);
+  pick.innerHTML =
+    `<div class="cat">${f.name}</div>` +
+    `<div class="muted" style="font-size:11px">Pick how you measure it, then how many you ate.</div>` +
+    `<select id="pk-u" class="inp">${units.map(u => `<option value="${u.id}" ${u.id === defUnit ? 'selected' : ''}>${u.label}</option>`).join('')}</select>` +
+    `<div class="mk"><span class="nm">how many</span><input id="pk-q" class="mini" type="number" step="any" value="1"><span></span><span></span></div>` +
+    `<div class="row"><span id="pk-eachlabel">Each</span><span id="pk-each" class="muted"></span></div>` +
+    `<div class="row"><span>Total to log</span><span id="pk-total" class="big"></span></div>` +
+    `<button id="pk-add" class="btn">Add to diary</button><button id="pk-dish" class="link-btn" style="color:var(--accent);margin-left:12px">+ Dish</button>`;
+  const u = document.getElementById('pk-u'), q = document.getElementById('pk-q');
+  const recompute = () => {
+    const unit = units.find(x => x.id === u.value) || units[0];
+    const factor = unit.g / 100, qty = parseFloat(q.value) || 0;
+    const each = { kcal: f.kcal * factor, p: f.protein_g * factor, c: f.carbs_g * factor, ft: f.fat_g * factor,
+                   fib: (f.fiber_g || 0) * factor, sug: (f.sugar_g || 0) * factor, na: (f.sodium_mg || 0) * factor };
+    document.getElementById('pk-eachlabel').textContent = `Each (1 ${unit.word})`;
+    document.getElementById('pk-each').textContent = `${Math.round(each.kcal)} cal · ${r1(each.p)}P ${r1(each.c)}C ${r1(each.ft)}F`;
+    document.getElementById('pk-total').textContent = `${Math.round(each.kcal * qty)} cal`;
+    pick._tot = { name: f.name, kcal: each.kcal * qty, p: each.p * qty, c: each.c * qty, ft: each.ft * qty,
+                  fib: each.fib * qty, sug: each.sug * qty, na: each.na * qty };
+  };
+  u.onchange = recompute; q.oninput = recompute; recompute();
+  document.getElementById('pk-add').onclick = async () => {
+    const t = pick._tot; if (!t || !(t.kcal > 0)) return;
+    await fetch('/api/nutrition/meal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date: NDATE, name: t.name, category: NSEC, totals: { kcal: Math.round(t.kcal), protein_g: Math.round(t.p), carbs_g: Math.round(t.c), fat_g: Math.round(t.ft), fiber_g: Math.round(t.fib || 0), sugar_g: Math.round(t.sug || 0), sodium_mg: Math.round(t.na || 0) } }) });
+    renderNutri();
+  };
+  document.getElementById('pk-dish').onclick = () => { const t = pick._tot; if (t) addToDish({ name: t.name, kcal: t.kcal, protein_g: t.p, carbs_g: t.c, fat_g: t.ft }); };
+}
+async function nutriQuickAdd() {
+  const name = document.getElementById('n-name').value.trim();
+  const kcal = parseFloat(document.getElementById('n-kcal').value);
+  const msg = document.getElementById('n-msg');
+  if (!name || !isFinite(kcal)) { msg.textContent = 'Need a name and calories.'; return; }
+  const num = (id) => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) ? v : undefined; };
+  const date = NDATE;
+  msg.textContent = 'Adding…';
+  try {
+    await fetch('/api/nutrition/meal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date, name, category: NSEC, totals: { kcal, protein_g: num('n-p'), carbs_g: num('n-c'), fat_g: num('n-f') } }) });
+    renderNutri();
+  } catch (e) { msg.textContent = 'Add failed: ' + e; }
+}
+
+/* ---------- dish builder: combine foods into one saved favorite ---------- */
+let DISH = [];
+function addToDish(it) { if (!it || !(it.kcal > 0)) return; DISH.push(it); renderDishPanel(); }
+function quickAddToDish() {
+  const name = document.getElementById('n-name').value.trim();
+  const kcal = parseFloat(document.getElementById('n-kcal').value);
+  if (!name || !isFinite(kcal)) { document.getElementById('n-msg').textContent = 'Need a name and calories.'; return; }
+  const num = (id) => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) ? v : 0; };
+  addToDish({ name, kcal, protein_g: num('n-p'), carbs_g: num('n-c'), fat_g: num('n-f') });
+  document.getElementById('n-msg').textContent = 'Added to dish.';
+}
+function renderDishPanel() {
+  const el = document.getElementById('dish-panel'); if (!el) return;
+  if (!DISH.length) { el.innerHTML = '<div class="muted">No items in the dish yet.</div>'; return; }
+  const tot = DISH.reduce((a, i) => ({ kcal: a.kcal + i.kcal, p: a.p + (i.protein_g || 0), c: a.c + (i.carbs_g || 0), ft: a.ft + (i.fat_g || 0) }), { kcal: 0, p: 0, c: 0, ft: 0 });
+  el.innerHTML =
+    DISH.map((i, ix) => `<div class="row"><span>${i.name} <span class="muted">${Math.round(i.kcal)} cal</span></span><button class="link-btn" data-dishrm="${ix}">×</button></div>`).join('') +
+    `<div class="row"><span>Dish total</span><span class="big">${Math.round(tot.kcal)} cal</span></div>` +
+    `<input id="dish-name" class="inp" type="text" placeholder="Dish name (e.g. Tender plate)">` +
+    `<button id="dish-save" class="btn">Save as favorite</button><button id="dish-clear" class="link-btn" style="margin-left:12px">clear</button><span class="muted" id="dish-msg" style="margin-left:10px"></span>`;
+  el.querySelectorAll('[data-dishrm]').forEach(b => b.onclick = () => { DISH.splice(Number(b.getAttribute('data-dishrm')), 1); renderDishPanel(); });
+  document.getElementById('dish-clear').onclick = () => { DISH = []; renderDishPanel(); };
+  document.getElementById('dish-save').onclick = async () => {
+    const name = document.getElementById('dish-name').value.trim();
+    if (!name) { document.getElementById('dish-msg').textContent = 'Name the dish first.'; return; }
+    await fetch('/api/nutrition/favorites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, kcal: tot.kcal, protein_g: tot.p, carbs_g: tot.c, fat_g: tot.ft }) });
+    DISH = []; renderNutri();
+  };
+}
+
+/* ---------- recipe suggestions ---------- */
+let RSEC = 'dinner';
+function recipeBlock(r, kind, ix, slotLabel) {
+  const steps = (r.steps && r.steps.length) ? `<ol style="margin:6px 0 0 18px;padding:0">${r.steps.map(s => `<li style="margin:2px 0">${s}</li>`).join('')}</ol>` : '<div class="muted" style="font-size:11px">Your saved dish — no steps.</div>';
+  const ings = (r.ingredients && r.ingredients.length) ? `<div class="muted" style="font-size:12px"><b>Ingredients:</b> ${r.ingredients.join(', ')}</div>` : '';
+  return `<div class="cat">${slotLabel ? cap(slotLabel) + ': ' : ''}${r.name}${r.source === 'yours' ? ' <span class="muted" style="font-size:11px">(yours)</span>' : ''}</div>` +
+    `<div class="row"><span class="muted">${r.note}</span></div>` + ings + steps +
+    `<div class="row"><button class="btn" data-${kind}log="${ix}">Log it</button><button class="link-btn" data-${kind}fav="${ix}" style="color:var(--accent);margin-left:12px">★ Save favorite</button></div>`;
+}
+async function logRecipe(r, slot) { await fetch('/api/nutrition/meal', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ date: localToday(), name: r.name, category: slot, totals: { kcal: r.kcal, protein_g: r.protein_g } }) }); }
+async function favRecipe(r) { await fetch('/api/nutrition/favorites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: r.name, kcal: r.kcal, protein_g: r.protein_g }) }); }
+async function renderRecipes(shuffle) {
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  const [day, list] = await Promise.all([api('/api/nutrition/day-plan' + (shuffle ? '?shuffle=1' : '')), api('/api/nutrition/suggestions?limit=8')]);
+  const dayItems = (day.meals && day.meals.length)
+    ? day.meals.map((r, ix) => recipeBlock(r, 'day', ix, r.slot)).join('<div style="height:10px"></div>') +
+      `<div class="row"><span>Day total</span><span class="big">${day.totalKcal} / ${day.goal} cal</span></div>` +
+      `<button id="r-shuffle" class="btn">Shuffle day</button>`
+    : '<div class="muted">Add meals/preferences to build a day.</div>';
+  const sections = ['breakfast', 'lunch', 'dinner', 'snack'];
+  const head = `<select id="r-sec" class="inp">${sections.map(s => `<option value="${s}" ${s === RSEC ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select><div class="muted" style="font-size:11px">Which meal the recipes below log into.</div>`;
+  const items = list.length ? list.map((r, ix) => recipeBlock(r, 'r', ix, '')).join('<div style="height:12px"></div>') : '<div class="muted">No suggestions right now.</div>';
+
+  // New recipes, pulled from a real cookbook and filtered to his numbers.
+  const fresh = await api('/api/recipes/feed?limit=6').catch(() => null);
+  let freshCard = '';
+  if (fresh) {
+    const t = fresh.targets || {};
+    const limits = [t.maxCaloriesPerMeal ? `under ${t.maxCaloriesPerMeal} cal` : '',
+                    t.maxSugar ? `low sugar` : '', t.minFiber ? `higher fibre` : '']
+                   .filter(Boolean).join(' · ');
+    const rows = (fresh.recipes || []).map(r => `
+      <div class="row" style="flex-direction:column; align-items:flex-start; gap:3px">
+        <div style="display:flex; justify-content:space-between; width:100%; gap:8px">
+          <span>${esc(r.title)}</span>
+          <span class="muted" style="font-size:12px; white-space:nowrap">${Math.round(r.kcal)} cal</span>
+        </div>
+        <span class="muted" style="font-size:12px">${Math.round(r.protein_g)}g protein · ${Math.round(r.fiber_g)}g fibre · ${Math.round(r.sugar_g)}g sugar${r.ready_minutes ? ` · ${r.ready_minutes} min` : ''}</span>
+        <div style="display:flex; gap:12px; align-items:center">
+          <button class="link-btn newlog" data-id="${r.id}" style="color:var(--accent); font-size:12px">log it ›</button>
+          ${r.source_url ? `<a class="back" href="${esc(r.source_url)}" target="_blank" rel="noopener" style="font-size:12px; margin:0">recipe ›</a>` : ''}
+          <button class="link-btn newlike" data-id="${r.id}" style="font-size:12px; color:${r.liked ? 'var(--accent)' : 'var(--muted)'}">${r.liked ? 'kept ✓' : 'keep'}</button>
+        </div>
+      </div>`).join('');
+    freshCard = card('New recipes',
+      `<div class="muted" style="font-size:12px; margin-bottom:6px">${esc(fresh.status.note)}${limits ? ` Filtered to ${limits}.` : ''}</div>` +
+      (rows || '<div class="muted">Nothing yet.</div>') +
+      `<button class="btn" id="r-fresh" style="margin-top:10px">Get new recipes</button>
+       <span class="muted" id="r-freshmsg" style="margin-left:10px"></span>`);
+  }
+
+  document.getElementById('app').innerHTML =
+    freshCard + card('Your 1,800-cal day', dayItems) + card('Log more into', head) +
+    card('More recipe ideas', items) + `<a class="back" id="back">‹ Back to dashboard</a>`;
+  document.getElementById('back').onclick = () => show('dashboard');
+  const rf = document.getElementById('r-fresh');
+  if (rf) rf.onclick = async () => {
+    const msg = document.getElementById('r-freshmsg');
+    msg.textContent = 'Fetching…';
+    const res = await jpost('/api/recipes/refresh', {});
+    if (!res.ok) { msg.textContent = res.reason || 'Could not fetch.'; return; }
+    renderRecipes(false);
+  };
+  document.querySelectorAll('.newlog').forEach(b => b.onclick = async () => {
+    await jpost('/api/recipes/log', { id: Number(b.dataset.id), category: RSEC });
+    b.textContent = 'logged ✓';
+  });
+  document.querySelectorAll('.newlike').forEach(b => b.onclick = async () => {
+    const keep = b.textContent.trim() === 'keep';
+    await jpost('/api/recipes/like', { id: Number(b.dataset.id), liked: keep });
+    b.textContent = keep ? 'kept ✓' : 'keep';
+    b.style.color = keep ? 'var(--accent)' : 'var(--muted)';
+  });
+  document.getElementById('r-sec').onchange = (e) => { RSEC = e.target.value; };
+  const sh = document.getElementById('r-shuffle'); if (sh) sh.onclick = () => renderRecipes(true);
+  document.querySelectorAll('[data-daylog]').forEach(b => b.onclick = async () => { const r = day.meals[Number(b.getAttribute('data-daylog'))]; await logRecipe(r, r.slot); b.textContent = 'Logged ✓'; });
+  document.querySelectorAll('[data-dayfav]').forEach(b => b.onclick = async () => { await favRecipe(day.meals[Number(b.getAttribute('data-dayfav'))]); b.textContent = 'Saved ✓'; });
+  document.querySelectorAll('[data-rlog]').forEach(b => b.onclick = async () => { await logRecipe(list[Number(b.getAttribute('data-rlog'))], RSEC); b.textContent = 'Logged ✓'; });
+  document.querySelectorAll('[data-rfav]').forEach(b => b.onclick = async () => { await favRecipe(list[Number(b.getAttribute('data-rfav'))]); b.textContent = 'Saved ✓'; });
+}
+
+/* ---------- wearable (Garmin) ---------- */
+function timeAgo(iso) {
+  if (!iso) return 'never';
+  const s = Math.floor((Date.now() - Date.parse(iso)) / 1000);
+  if (s < 60) return 'just now';
+  const m = Math.floor(s / 60); if (m < 60) return m + ' min ago';
+  const h = Math.floor(m / 60); if (h < 24) return h + ' hr ago';
+  return Math.floor(h / 24) + ' d ago';
+}
+async function renderWear() {
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  const w = await api('/api/wearable');
+  const fmtMetric = (mt) => {
+    if (mt.key === 'distance_m') return (mt.value / 1609.344).toFixed(2) + ' mi';
+    return mt.value + (mt.unit ? ' ' + mt.unit : '');
+  };
+  const rows = (w.metrics && w.metrics.length)
+    ? w.metrics.map(mt => `<div class="row"><span>${mt.name}</span><span>${fmtMetric(mt)}</span></div>`).join('')
+    : `<div class="muted">No data yet. ${w.note || ''}</div>`;
+  document.getElementById('app').innerHTML =
+    card(w.device, `<div class="muted" style="font-size:12px">Updated ${timeAgo(w.updated)}</div>` + rows) +
+    `<a class="back" id="back">‹ Back to dashboard</a>`;
+  document.getElementById('back').onclick = () => show('dashboard');
+}
+
+/* ---------- trends (inline SVG line charts) ---------- */
+// Exponentially-weighted moving average — a smooth trend through noisy weigh-ins.
+// alpha 0.1 (~TrendWeight/Hacker's Diet): each point is 90% prior trend + 10% today.
+function ewma(points, alpha = 0.1) {
+  if (!points || !points.length) return [];
+  let t = points[0].value; const out = [t];
+  for (let i = 1; i < points.length; i++) { t = t + alpha * (points[i].value - t); out.push(t); }
+  return out;
+}
+// Tiny line chart. With no `trend` it draws one accent line (steps/calories/HR).
+// With a `trend` array it draws the raw series faint + the trend bold on top.
+function sparkline(points, w = 320, h = 70, trend = null) {
+  if (!points || points.length < 2) return '';
+  const allVals = points.map(p => p.value).concat(trend || []);
+  const min = Math.min(...allVals), max = Math.max(...allVals); const range = (max - min) || 1; const n = points.length;
+  const x = i => (i / (n - 1)) * w;
+  const y = v => h - 5 - ((v - min) / range) * (h - 10);
+  const line = getv => points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(getv(i)).toFixed(1)}`).join(' ');
+  const rawStroke = trend ? '#8a8f98' : 'var(--accent)', rawW = trend ? 1 : 2, rawO = trend ? '0.5' : '1';
+  let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none" style="display:block;margin:6px 0">`;
+  svg += `<path d="${line(i => points[i].value)}" fill="none" stroke="${rawStroke}" stroke-width="${rawW}" opacity="${rawO}"/>`;
+  if (trend) svg += `<path d="${line(i => trend[i])}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  svg += `</svg>`;
+  return svg;
+}
+async function renderTrends() {
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  const [t, wk] = await Promise.all([api('/api/trends?days=30'), api('/api/weekly')]);
+  const wkStat = (label, s, unit) => (s.thisWeek == null) ? '' :
+    `<div class="row"><span>${label}</span><span>${s.thisWeek}${unit}` +
+    (s.delta != null ? ` <span class="${s.delta < 0 ? 'in_range' : s.delta > 0 ? 'high' : 'muted'}" style="font-size:11px">${s.delta > 0 ? '+' : ''}${s.delta} vs last week</span>` : '') +
+    `</span></div>`;
+  const weeklyCard =
+    `<div class="muted" style="font-size:11px">${wk.from} → ${wk.to}</div>` +
+    wkStat('Weight (avg)', wk.weightAvg, ' lb') +
+    wkStat('Calories (avg/day)', wk.intakeAvg, '') +
+    wkStat('Steps (avg/day)', wk.stepsAvg, '') +
+    `<div class="row"><span>Days logged</span><span class="${wk.daysLogged >= 5 ? 'in_range' : 'muted'}">${wk.daysLogged} of 7</span></div>` +
+    (wk.notes || []).map(n => `<div class="row"><span style="color:var(--accent)">${n}</span></div>`).join('');
+  const block = (title, pts, unit) => {
+    if (!pts || !pts.length) return card(title, '<div class="muted">No data yet.</div>');
+    const latest = pts[pts.length - 1].value;
+    const vals = pts.map(p => p.value); const lo = Math.min(...vals), hi = Math.max(...vals);
+    return card(title,
+      `<div class="row"><span class="muted">latest</span><span class="big">${latest}${unit ? ' ' + unit : ''}</span></div>` +
+      sparkline(pts) +
+      `<div class="row"><span class="muted">${pts[0].date} · low ${lo}</span><span class="muted">high ${hi} · ${pts[pts.length - 1].date}</span></div>`);
+  };
+  // Weight gets the EWMA trend line layered over the raw weigh-ins.
+  const weightBlock = pts => {
+    if (!pts || !pts.length) return card('Weight', '<div class="muted">No data yet.</div>');
+    const latest = pts[pts.length - 1].value;
+    const trend = ewma(pts);
+    const tNow = Math.round(trend[trend.length - 1] * 10) / 10;
+    const vals = pts.map(p => p.value); const lo = Math.min(...vals), hi = Math.max(...vals);
+    return card('Weight',
+      `<div class="row"><span class="muted">latest</span><span class="big">${latest} lb</span></div>` +
+      `<div class="row"><span class="muted">trend (EWMA)</span><span>${tNow} lb</span></div>` +
+      sparkline(pts, 320, 70, trend) +
+      `<div class="row" style="font-size:11px"><span style="color:#8a8f98">— weigh-ins</span><span style="color:var(--accent)">— trend</span></div>` +
+      `<div class="row"><span class="muted">${pts[0].date} · low ${lo}</span><span class="muted">high ${hi} · ${pts[pts.length - 1].date}</span></div>`);
+  };
+  const todayStr = localToday();
+  const photoCard = card('Progress photos',
+    `<div class="row"><input type="file" id="ph-file" accept="image/*" style="flex:1"></div>
+     <div class="row"><input id="ph-name" placeholder="Name (e.g. Day 1, Down 30 lb)" style="flex:1"></div>
+     <div class="row"><span class="muted">Date</span><input id="ph-date" type="date" value="${todayStr}"></div>
+     <button id="ph-up" class="btn">Upload photo</button>
+     <span class="muted" id="ph-msg" style="margin-left:10px"></span>
+     <div id="photo-list" style="margin-top:12px"></div>`);
+  document.getElementById('app').innerHTML =
+    card('Weekly check-in', weeklyCard) +
+    weightBlock(t.weight) + block('Steps / day', t.steps, '') + block('Calories eaten / day', t.calories_in, 'cal') + block('Resting HR', t.resting_hr, 'bpm') +
+    (t.body_fat && t.body_fat.length ? block('Body fat %', t.body_fat, '%') : '') +
+    (t.muscle && t.muscle.length ? block('Muscle mass', t.muscle, 'lb') : '') +
+    photoCard +
+    `<a class="back" id="back">‹ Back to dashboard</a>`;
+  document.getElementById('back').onclick = () => show('dashboard');
+  document.getElementById('ph-up').onclick = doPhotoUpload;
+  loadPhotos();
+}
+
+// Shrink a picked image to maxPx on its long side, return a JPEG data URL. Keeps
+// the DB small and uploads fast without a visible quality drop for progress shots.
+function downscaleImage(file, maxPx) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let w = img.width, h = img.height;
+      if (Math.max(w, h) > maxPx) { const s = maxPx / Math.max(w, h); w = Math.round(w * s); h = Math.round(h * s); }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('could not read that image')); };
+    img.src = url;
+  });
+}
+async function doPhotoUpload() {
+  const fileEl = document.getElementById('ph-file'), msg = document.getElementById('ph-msg');
+  const f = fileEl.files && fileEl.files[0];
+  if (!f) { msg.textContent = 'Pick a photo first.'; return; }
+  msg.textContent = 'Uploading…';
+  try {
+    const dataUrl = await downscaleImage(f, 1600);
+    const name = document.getElementById('ph-name').value;
+    const taken_at = document.getElementById('ph-date').value || todayISO();
+    const r = await fetch('/api/photos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, taken_at, dataUrl }) });
+    const j = await r.json();
+    if (!r.ok) { msg.textContent = j.error || 'Upload failed.'; return; }
+    msg.textContent = 'Saved.'; fileEl.value = ''; document.getElementById('ph-name').value = '';
+    loadPhotos();
+  } catch (e) { msg.textContent = 'Upload failed: ' + e; }
+}
+function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function todayISO() { return localToday(); }
+async function loadPhotos() {
+  const list = document.getElementById('photo-list'); if (!list) return;
+  const items = await api('/api/photos');
+  if (!items.length) { list.innerHTML = '<div class="muted">No photos yet.</div>'; return; }
+  list.innerHTML = items.map(p =>
+    `<div class="row" style="align-items:center;gap:8px">
+       <img src="/api/photos/${p.id}" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:6px;flex:none">
+       <a href="/api/photos/${p.id}" target="_blank" rel="noopener" style="flex:1;color:var(--accent)">${escHtml(p.name)}</a>
+       <span class="muted" style="font-size:12px">${escHtml(p.taken_at)}</span>
+       <button class="x" data-id="${p.id}" title="Delete" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;line-height:1">×</button>
+     </div>`).join('');
+  list.querySelectorAll('button.x').forEach(b => b.onclick = async () => {
+    if (!confirm('Delete this photo? This cannot be undone.')) return;
+    await fetch('/api/photos/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: Number(b.dataset.id) }) });
+    loadPhotos();
+  });
+}
+
+async function renderSmoke() {
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  const s = await api('/api/smoking');
+  const st = s.settings || {};
+  // Paused: no counters, no timeline, no "you were on N days" reminder. Just the
+  // archived history and a way back in whenever he wants it.
+  if (s.paused) {
+    const past = (s.attempts || []).map(a =>
+      `<div class="row"><span>${esc(a.quit_date)} → ${esc(a.ended_at || '')}</span><span>${a.days} days</span></div>`).join('');
+    document.getElementById('app').innerHTML =
+      card('Smoke-free tracking is paused',
+        `<div class="muted">Paused ${esc(s.pausedSince || '')}. Nothing is being counted.</div>` +
+        `<div class="muted" style="font-size:12px; margin-top:6px">Your previous quit is kept below — it still happened.</div>` +
+        `<button class="btn" id="sk-resume" style="margin-top:10px">Start tracking again</button>`) +
+      (past ? card('Previous quits', past) : '') +
+      `<a class="back" id="back">‹ Back to dashboard</a>`;
+    document.getElementById('back').onclick = () => show('dashboard');
+    document.getElementById('sk-resume').onclick = async () => {
+      const d = prompt('Quit date to start from (YYYY-MM-DD)', localToday());
+      if (!d) return;
+      await jpost('/api/smoking/resume', { quitDate: d });
+      DATA.smoking = await api('/api/smoking');
+      renderSmoke();
+    };
+    return;
+  }
+  const headline = s.daysSmokeFree != null
+    ? `<div class="row"><span>Smoke-free</span><span class="big">${s.daysSmokeFree} days</span></div>` +
+      (s.cigsAvoided != null ? `<div class="row"><span class="muted">Cigarettes not smoked</span><span>${s.cigsAvoided.toLocaleString()}</span></div>` : '') +
+      (s.moneySaved != null ? `<div class="row"><span class="muted">Money saved</span><span>$${s.moneySaved.toFixed(2)}</span></div>` : '') +
+      (s.cigsAvoided == null || s.moneySaved == null ? `<div class="muted" style="font-size:11px">Add your habit details below to see cigarettes avoided and money saved.</div>` : '')
+    : `<div class="muted">${st.quitDate ? 'Quit date ' + st.quitDate + ' — counter starts then.' : 'Set your quit date below to start tracking.'}</div>`;
+  const timeline = (s.timeline || []).map(mm =>
+    `<div class="row"><span>${mm.reached ? '<span style="color:#2E7D4F">✓</span>' : '<span class="muted">○</span>'} ${mm.when}</span><span class="${mm.reached ? '' : 'muted'}" style="font-size:12px;text-align:right;max-width:60%">${mm.text}</span></div>`).join('');
+  const form =
+    `<div class="row"><span>Quit date</span><input id="sk-date" type="date" value="${st.quitDate || ''}"></div>` +
+    `<div class="row"><span>Cigarettes / day <span class="muted" style="font-size:11px">(before)</span></span><input id="sk-cpd" class="num" type="number" inputmode="numeric" value="${st.cigsPerDay ?? ''}"></div>` +
+    `<div class="row"><span>Price / pack ($)</span><input id="sk-ppp" class="num" type="number" step="0.01" inputmode="decimal" value="${st.pricePerPack ?? ''}"></div>` +
+    `<div class="row"><span>Cigarettes / pack</span><input id="sk-cpp" class="num" type="number" inputmode="numeric" value="${st.cigsPerPack ?? 20}"></div>` +
+    `<button id="sk-save" class="btn">Save</button><span class="muted" id="sk-msg" style="margin-left:10px"></span>`;
+  const past = (s.attempts || []).map(a =>
+    `<div class="row"><span>${esc(a.quit_date)} → ${esc(a.ended_at || '')}</span><span>${a.days} days</span></div>`).join('');
+  document.getElementById('app').innerHTML =
+    card('Smoke-free', headline) +
+    card('Health recovery', timeline) +
+    card('Your habit', form) +
+    (past ? card('Previous quits', past) : '') +
+    // Pausing archives the current run and takes the tracker off the dashboard.
+    // Nothing is deleted, so this is a safe button to press.
+    card('Pause tracking',
+      `<div class="muted">Takes this off the dashboard and stops counting. Your quit so far is kept, and you can start again whenever.</div>
+       <button class="btn" id="sk-pause" style="margin-top:10px; background:var(--warn)">Pause tracking</button>`) +
+    `<a class="back" id="back">‹ Back to dashboard</a>`;
+  document.getElementById('back').onclick = () => show('dashboard');
+  document.getElementById('sk-pause').onclick = async () => {
+    if (!confirm('Pause smoke-free tracking?\n\nThis removes it from the dashboard and stops counting. Your quit record is kept, not deleted.')) return;
+    await jpost('/api/smoking/pause', {});
+    DATA.smoking = await api('/api/smoking');
+    renderSmoke();
+  };
+  document.getElementById('sk-save').onclick = async () => {
+    const msg = document.getElementById('sk-msg');
+    const cpd = document.getElementById('sk-cpd').value, ppp = document.getElementById('sk-ppp').value, cpp = document.getElementById('sk-cpp').value;
+    const body = {
+      quitDate: document.getElementById('sk-date').value || undefined,
+      cigsPerDay: cpd === '' ? null : parseFloat(cpd),
+      pricePerPack: ppp === '' ? null : parseFloat(ppp),
+      cigsPerPack: cpp === '' ? 20 : parseInt(cpp, 10),
+    };
+    msg.textContent = 'Saving…';
+    try {
+      await fetch('/api/smoking', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      DATA.smoking = await api('/api/smoking'); // keep dashboard card in sync
+      renderSmoke();
+    } catch (e) { msg.textContent = 'Save failed: ' + e; }
+  };
+}
+async function renderBP() {
+  document.getElementById('chev').textContent = '‹';
+  document.getElementById('hdr').setAttribute('aria-label', 'Back to dashboard');
+  const s = await api('/api/bp');
+  const now = new Date();
+  const dateVal = localToday();
+  const period = now.getHours() < 12 ? 'am' : 'pm';
+  const catSpan = (c, sys, dia) => `<span style="color:${BP_COLOR[c.level] || 'var(--muted)'}">${sys}/${dia} · ${c.label}</span>`;
+  const avgRow = s.avg7
+    ? `<div class="row"><span>7-day average</span>${catSpan(s.avg7Category, s.avg7.systolic, s.avg7.diastolic)}</div>` +
+      `<div class="row"><span class="muted">based on</span><span class="muted">${s.avg7.count} reading${s.avg7.count === 1 ? '' : 's'}${s.avg7.pulse != null ? ' · avg pulse ' + s.avg7.pulse : ''}</span></div>`
+    : `<div class="muted">No readings in the last 7 days — log one below.</div>`;
+  const form =
+    `<div class="row"><span>Systolic <span class="muted" style="font-size:11px">(top)</span></span><input id="bp-sys" class="num" type="number" inputmode="numeric" placeholder="120"></div>` +
+    `<div class="row"><span>Diastolic <span class="muted" style="font-size:11px">(bottom)</span></span><input id="bp-dia" class="num" type="number" inputmode="numeric" placeholder="80"></div>` +
+    `<div class="row"><span>Pulse <span class="muted" style="font-size:11px">(optional)</span></span><input id="bp-pulse" class="num" type="number" inputmode="numeric"></div>` +
+    `<div class="row"><span>Date</span><input id="bp-date" type="date" value="${dateVal}"></div>` +
+    `<div class="row"><span>Time of day</span><select id="bp-period" class="inp"><option value="am"${period === 'am' ? ' selected' : ''}>Morning</option><option value="pm"${period === 'pm' ? ' selected' : ''}>Evening</option></select></div>` +
+    `<button id="bp-save" class="btn">Save reading</button><span class="muted" id="bp-msg" style="margin-left:10px"></span>`;
+  const hist = (s.readings && s.readings.length)
+    ? s.readings.map(r => {
+        const c = catBP(r.systolic, r.diastolic);
+        return `<div class="row" data-bp="${r.id}"><span>${r.measured_at.slice(0, 10)} <span class="muted" style="font-size:11px">${r.period}</span></span>` +
+          `<span><span style="color:${BP_COLOR[c.level]}">${r.systolic}/${r.diastolic}</span>${r.pulse != null ? ' <span class="muted" style="font-size:11px">' + r.pulse + ' bpm</span>' : ''} <span class="bpdel" data-id="${r.id}" style="cursor:pointer;color:var(--muted)">×</span></span></div>`;
+      }).join('')
+    : '<div class="muted">No readings logged yet.</div>';
+  document.getElementById('app').innerHTML =
+    card('Blood pressure', avgRow + bpSpark(s.readings)) +
+    card('Log a reading', form) +
+    card('History', hist) +
+    `<a class="back" id="back">‹ Back to dashboard</a>`;
+  document.getElementById('back').onclick = () => show('dashboard');
+  document.getElementById('bp-save').onclick = async () => {
+    const sys = parseInt(document.getElementById('bp-sys').value, 10);
+    const dia = parseInt(document.getElementById('bp-dia').value, 10);
+    const pulseRaw = document.getElementById('bp-pulse').value;
+    const msg = document.getElementById('bp-msg');
+    if (!isFinite(sys) || !isFinite(dia)) { msg.textContent = 'Enter systolic and diastolic.'; return; }
+    const date = document.getElementById('bp-date').value;
+    const per = document.getElementById('bp-period').value;
+    const measured_at = date + 'T' + (per === 'am' ? '08:00' : '20:00') + ':00';
+    msg.textContent = 'Saving…';
+    try {
+      await fetch('/api/bp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ systolic: sys, diastolic: dia, pulse: pulseRaw === '' ? null : parseInt(pulseRaw, 10), period: per, measured_at }) });
+      renderBP();
+    } catch (e) { msg.textContent = 'Save failed: ' + e; }
+  };
+  document.querySelectorAll('.bpdel').forEach(el => el.onclick = async () => {
+    if (!confirm('Delete this reading?')) return;
+    await fetch('/api/bp/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: Number(el.dataset.id) }) });
+    renderBP();
+  });
+}
+/* ======================= Pantry (docs/PANTRY_SPEC.md) =======================
+   Household food inventory. Two tiers: counted items carry quantities, staples
+   carry only have/low/out (SPEC §1.1). Pack-based items (chicken tenders) sit
+   sealed until the count is entered at open time (SPEC §1.2). Nothing is
+   decremented unless the user says so (SPEC §1.7).                            */
+let PANTRY = null;
+const LOCATIONS = ['fridge', 'freezer', 'pantry', 'other'];
+const jpost = (p, body) => fetch(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function loadPantry() {
+  const [summary, items, orders, shopping, waste] = await Promise.all([
+    api('/api/pantry/summary'), api('/api/pantry/items'), api('/api/pantry/orders'),
+    api('/api/pantry/shopping-list'), api('/api/pantry/waste'),
+  ]);
+  PANTRY = { summary, items, orders, shopping, waste };
+}
+
+function pantryOrderCard(o) {
+  // Approval screen: a checkbox per line; unchecking means it never arrived
+  // (SPEC §1.3). Non-food lines arrive pre-unchecked (SPEC §1.4).
+  const lines = o.lines.map(l => `
+    <div class="row">
+      <label style="display:flex; gap:8px; align-items:center; flex:1; cursor:pointer">
+        <input type="checkbox" class="ordline" data-line="${l.id}" ${l.accepted ? 'checked' : ''} ${l.is_food ? '' : 'disabled'} />
+        <span>${esc(l.raw_name)}${l.is_food ? '' : ' <span class="pill">not food</span>'}</span>
+      </label>
+      <span style="display:flex; gap:6px; align-items:center">
+        <input class="mini ordqty" data-line="${l.id}" style="width:52px" value="${l.qty}" />
+        <span class="muted" style="font-size:12px">$${(l.unit_price || 0).toFixed(2)}</span>
+      </span>
+    </div>`).join('');
+  return card(`Walmart delivery ${o.order_ref ? '· ' + esc(o.order_ref) : ''} <span class="muted" style="font-size:12px">${o.ordered_at}</span>`,
+    `<div class="muted" style="margin-bottom:6px">Uncheck anything that didn't arrive. Fix a quantity if it's wrong.</div>` +
+    lines +
+    `<button class="btn ordapprove" data-order="${o.id}">Add to pantry</button>
+     <button class="link-btn orddismiss" data-order="${o.id}" style="margin-left:12px">Dismiss</button>`);
+}
+
+// Paste a Walmart order (the email, or the order page on walmart.com). It goes
+// to the approval card above — nothing is stocked until you tick and approve.
+function pantryImportCard() {
+  return card('Add a Walmart order',
+    `<div class="muted" style="margin-bottom:6px">Open the order email (or your order on walmart.com), select all, copy, and paste it here.</div>
+     <textarea id="wm-text" class="inp" rows="5" placeholder="Paste the order here…"></textarea>
+     <button class="btn" id="wm-go">Read order</button> <span class="muted" id="wm-msg" style="margin-left:10px"></span>`);
+}
+
+function pantrySealedCard(sealed) {
+  // "This pack had eleven." (SPEC §1.2)
+  if (!sealed.length) return '';
+  const rows = sealed.map(s => `
+    <div class="row">
+      <span>${esc(s.name)} <span class="muted" style="font-size:12px">· ${s.acquired_at}</span></span>
+      <button class="link-btn openpack" data-lot="${s.lot_id}" data-unit="${esc(s.unit)}" style="color:var(--accent)">Count it ›</button>
+    </div>`).join('');
+  return card('Unopened packs', `<div class="muted" style="margin-bottom:6px">Cooking one? Tell me how many were in it and I'll track them one at a time.</div>${rows}`);
+}
+
+function pantryItemsCard(items) {
+  const counted = items.filter(i => i.tier === 'counted');
+  const byLoc = LOCATIONS.map(loc => {
+    const group = counted.filter(i => i.location === loc);
+    if (!group.length) return '';
+    const rows = group.map(i => `
+      <div class="row">
+        <span>${esc(i.name)} <span class="muted" style="font-size:12px">${esc(i.status)}</span></span>
+        <span style="display:flex; gap:10px">
+          <button class="link-btn pate" data-id="${i.id}" data-unit="${esc(i.unit)}" style="color:var(--accent)">ate</button>
+          <button class="link-btn ptoss" data-id="${i.id}" data-unit="${esc(i.unit)}">toss</button>
+          <button class="link-btn pset" data-id="${i.id}" data-unit="${esc(i.unit)}" style="color:var(--muted)">set</button>
+        </span>
+      </div>`).join('');
+    return `<div class="cat">${loc}</div>${rows}`;
+  }).join('');
+  return card('In the house', counted.length ? byLoc : '<div class="muted">Nothing counted yet. Add something below.</div>');
+}
+
+function pantryStaplesCard(items) {
+  const staples = items.filter(i => i.tier === 'staple');
+  if (!staples.length) return card('Staples', '<div class="muted">No staples yet. Add flour, oil, condiments — the things nobody measures.</div>');
+  const rows = staples.map(i => {
+    const btn = (state, label) => `<button class="link-btn pstaple" data-id="${i.id}" data-state="${state}" style="color:${i.staple_state === state ? 'var(--accent)' : 'var(--muted)'}; font-weight:${i.staple_state === state ? '600' : '400'}">${label}</button>`;
+    return `<div class="row"><span>${esc(i.name)}</span><span style="display:flex; gap:10px">${btn('have', 'have')}${btn('low', 'low')}${btn('out', 'out')}</span></div>`;
+  }).join('');
+  return card('Staples', `<div class="muted" style="margin-bottom:6px">No counting — just flip these when you notice.</div>${rows}`);
+}
+
+function pantryShoppingCard(list) {
+  if (!list.length) return card('Shopping list', '<div class="muted">Nothing needs buying right now.</div>');
+  const rows = list.map((l, idx) => `
+    <div class="row">
+      <label style="display:flex; gap:8px; align-items:center; flex:1; cursor:pointer">
+        <input type="checkbox" class="shopline" data-idx="${idx}" checked />
+        <span>${esc(l.name)}</span>
+      </label>
+      <span class="pill">${esc(l.reason)}</span>
+    </div>`).join('');
+  return card('Shopping list',
+    `<div class="muted" style="margin-bottom:6px">Uncheck anything you don't want, then copy the rest into Walmart.</div>` +
+    rows + `<button class="btn" id="shopcopy">Copy checked items</button> <span class="muted" id="shopmsg" style="margin-left:10px"></span>`);
+}
+
+function pantryAddCard() {
+  return card('Add something',
+    `<div class="muted" style="margin-bottom:6px">Scan a barcode (paste the number) to pull nutrition automatically, or just type it in.</div>
+     <div style="display:flex; gap:6px">
+       <input class="inp" id="pbar" placeholder="barcode" inputmode="numeric" style="flex:1" />
+       <button class="btn" id="pbarlook" style="margin-top:4px">Look up</button>
+     </div>
+     <div class="muted" id="pbarmsg" style="min-height:18px"></div>
+     <div class="addform">
+       <input class="inp" id="pname" placeholder="name" />
+       <div style="display:flex; gap:6px">
+         <input class="inp" id="pqty" placeholder="qty" inputmode="decimal" style="flex:1" />
+         <input class="inp" id="punit" placeholder="unit (each, can, tender…)" style="flex:2" />
+         <input class="inp" id="pcost" placeholder="$ each (estimate ok)" inputmode="decimal" style="flex:1" />
+       </div>
+       <div style="display:flex; gap:6px">
+         <select class="inp" id="ploc" style="flex:1">${LOCATIONS.map(l => `<option value="${l}">${l}</option>`).join('')}</select>
+         <select class="inp" id="pcat" style="flex:1">${['protein', 'produce', 'dairy', 'grain', 'condiment', 'snack', 'other'].map(c => `<option value="${c}">${c}</option>`).join('')}</select>
+         <select class="inp" id="ptier" style="flex:1"><option value="counted">counted</option><option value="staple">staple</option></select>
+       </div>
+       <label class="muted" style="display:flex; gap:8px; align-items:center; margin:4px 0">
+         <input type="checkbox" id="ppack" /> count unknown until the pack is opened (chicken tenders)
+       </label>
+       <button class="btn" id="padd">Add to pantry</button>
+       <div class="muted" id="paddmsg"></div>
+     </div>`);
+}
+
+/* ===================== Exercise (docs/EXERCISE_SPEC.md) =====================
+   Five minutes, Monday to Friday, in the living room. Built for someone who
+   dislikes exercising, so the page stays out of the way: one button to log it,
+   no streak-shaming, and week one openly says it should feel too easy.       */
+let EX = null;
+async function loadExercise() {
+  const [sum, plan, hist] = await Promise.all([
+    api('/api/exercise'), api('/api/exercise/plan'), api('/api/exercise/history?limit=14'),
+  ]);
+  EX = { sum, plan, hist };
+}
+
+function exTodayCard(s) {
+  const t = s.today;
+  if (t.notStarted) return card('Not started yet',
+    `<div class="row"><span>${esc(t.message)}</span></div>` +
+    `<div class="muted" style="font-size:12px; margin-top:4px">Week 1 is four movements, about four minutes. It should feel too easy.</div>`);
+  if (t.rest) return card('Today', `<div class="row"><span class="muted">${esc(t.message)}</span></div>`);
+  const moves = t.plan.movements.map(m => `
+    <div class="row" style="flex-direction:column; align-items:flex-start; gap:2px">
+      <div style="display:flex; justify-content:space-between; width:100%">
+        <span>${esc(m.name)}</span>
+        <span class="big" style="font-size:16px">${m.amount}${m.unit === 'seconds' ? 's' : ''}</span>
+      </div>
+      <span class="muted" style="font-size:12px">${esc(m.how)}</span>
+    </div>`).join('');
+  return card(`Today · week ${t.week} of 12`,
+    `<div class="row"><span class="${t.done ? '' : 'muted'}" style="${t.done ? 'color:#2E7D4F' : ''}">${esc(t.message)}</span>
+       ${t.streak ? `<span class="pill">${t.streak} in a row</span>` : ''}</div>` +
+    (t.plan.rounds > 1 ? `<div class="muted" style="font-size:12px; margin:4px 0">${t.plan.rounds} rounds of:</div>` : '') +
+    moves +
+    (t.plan.note ? `<div class="muted" style="font-size:12px; margin-top:6px">${esc(t.plan.note)}</div>` : '') +
+    (t.done ? '' :
+      `<div style="margin-top:10px">
+         <div class="muted" style="font-size:12px; margin-bottom:4px">Done? How did it feel — this decides whether next week goes up.</div>
+         <button class="btn exdone" data-d="easy">Easy</button>
+         <button class="btn exdone" data-d="ok" style="margin-left:6px">About right</button>
+         <button class="btn exdone" data-d="hard" style="margin-left:6px; background:var(--warn)">Hard</button>
+       </div>`));
+}
+
+function exStepsCard(st) {
+  return card('Walking',
+    st.target
+      ? `<div class="row"><span class="muted">Target</span><span class="big">${st.target.toLocaleString()}</span></div>` +
+        `<div class="row"><span class="muted">Your average</span><span>${st.baseline.toLocaleString()}</span></div>` +
+        `<div class="muted" style="font-size:12px; margin-top:4px">${esc(st.explanation)}</div>`
+      : `<div class="muted">${esc(st.explanation)}</div>`);
+}
+
+function exProgressCard(s, hist) {
+  const a = s.adherence;
+  const rows = hist.slice(0, 10).map(h =>
+    `<div class="row"><span>${esc(h.date)}</span><span class="muted" style="font-size:12px">wk ${h.plan_week} · ${esc(h.difficulty)}</span></div>`).join('');
+  return card('Progress',
+    `<div class="row"><span class="muted">Week</span><span>${s.week} of ${s.totalWeeks}</span></div>` +
+    `<div class="row"><span class="muted">Sessions logged</span><span>${s.sessions}</span></div>` +
+    `<div class="row"><span class="muted">Last 4 weeks</span><span>${a.done} of ${a.weekdays} weekdays</span></div>` +
+    (s.startsOn ? `<div class="row"><span class="muted">Started</span><span>${esc(s.startsOn)}</span></div>` : '') +
+    (rows ? `<div class="cat">recent</div>${rows}` : '') +
+    `<div class="row"><button class="link-btn" id="exback1" style="color:var(--muted)">Drop back a week ›</button></div>` +
+    `<div class="row"><button class="link-btn" id="exreset" style="color:var(--muted)">Restart the plan ›</button></div>`);
+}
+
+function exRulesCard(rules) {
+  return card('The rules that matter more than the numbers',
+    rules.map(r => `<div class="row"><span class="muted">${esc(r)}</span></div>`).join(''));
+}
+
+function renderExercise() {
+  const { sum, plan, hist } = EX;
+  document.getElementById('app').innerHTML = [
+    exTodayCard(sum),
+    exStepsCard(sum.steps),
+    exProgressCard(sum, hist),
+    exRulesCard(plan.rules),
+    `<a class="back" id="exback">‹ Back to dashboard</a>`,
+  ].join('');
+
+  const refresh = async () => { await loadExercise(); renderExercise(); };
+  document.getElementById('exback').onclick = () => show('dashboard');
+  document.querySelectorAll('.exdone').forEach(el => el.onclick = async () => {
+    const r = await jpost('/api/exercise/log', { difficulty: el.dataset.d });
+    if (r.advanced) alert('That week is done — next one steps up a little.');
+    refresh();
+  });
+  const reset = document.getElementById('exreset');
+  if (reset) reset.onclick = async () => {
+    const d = prompt('Restart from which date? (YYYY-MM-DD)', localToday());
+    if (!d) return;
+    await jpost('/api/exercise/reset', { startOn: d });
+    refresh();
+  };
+  const back1 = document.getElementById('exback1');
+  if (back1) back1.onclick = async () => {
+    if (!confirm('Drop back to the previous week? Repeating is normal, not failure.')) return;
+    await jpost('/api/exercise/week', { week: Math.max(1, EX.sum.week - 1) });
+    refresh();
+  };
+}
+
+/* ======================= Coach (docs/GUIDANCE_SPEC.md) =======================
+   The layer that makes this a coach instead of a filing cabinet. Everything on
+   this page says WHY, traced back to a marker — nothing is presented as an
+   opinion, and nothing unsafe for these labs is ever recommended.            */
+let COACH = null;
+const STARS = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+const TONE = { good: '#2E7D4F', neutral: 'var(--muted)', warn: 'var(--warn)', urgent: '#B42318' };
+
+async function loadCoach() {
+  const [brief, recs, stopped, notifs, stack] = await Promise.all([
+    api('/api/guidance/brief'), api('/api/guidance/recommendations'),
+    api('/api/guidance/stopped-log'), api('/api/guidance/notifications?limit=8'),
+    api('/api/guidance/stack'),
+  ]);
+  COACH = { brief, recs, stopped, notifs, stack };
+}
+
+const lineRow = (l) =>
+  `<div class="row" style="flex-direction:column; align-items:flex-start; gap:2px">
+     <span style="color:${TONE[l.tone] || 'inherit'}">${esc(l.text)}</span>
+     ${l.because ? `<span class="muted" style="font-size:12px">${esc(l.because)}</span>` : ''}
+   </div>`;
+
+function coachCriticalCard(critical) {
+  if (!critical.length) return '';
+  return `<section class="card" style="border-color:#B42318">
+    <h2 style="color:#B42318">Do this first</h2>
+    ${critical.map(c => `<div class="row"><span style="color:#B42318">${esc(c.message)}</span></div>`).join('')}
+  </section>`;
+}
+
+function coachDirectionCard(d, adaptive) {
+  return card(`Today · ${esc(d.headline)}`,
+    d.lines.map(lineRow).join('') +
+    (adaptive && adaptive.confidence === 'good'
+      ? `<div class="row"><span class="muted" style="font-size:12px">Target measured from your own data, not a formula.</span>
+           <button class="link-btn" id="applytarget" style="color:var(--accent)">Use ${adaptive.suggested} ›</button></div>`
+      : ''));
+}
+
+function coachDriftCard(drift) {
+  if (!drift.length) return card('Nothing drifting', '<div class="muted">Nothing has been off for long enough to matter. That is the good outcome.</div>');
+  return card('Worth knowing', drift.map(d =>
+    lineRow({ tone: d.severity, text: d.text, because: d.because })).join(''));
+}
+
+
+// "What to buy" — the agreed stack, as a shopping list. Added 2026-09-24 because
+// stars and doses alone didn't tell him what to actually put in the cart.
+function coachStackCard(st) {
+  if (!st || !st.items || !st.items.length) return '';
+  const rows = st.items.map(it => `
+    <div class="row" style="flex-direction:column; align-items:flex-start; gap:3px">
+      <div style="display:flex; justify-content:space-between; width:100%; gap:8px">
+        <span style="font-weight:600">${esc(it.name)}</span>
+        <span style="white-space:nowrap">$${it.buy.perMonth.toFixed(2)}/mo</span>
+      </div>
+      ${it.blocked ? `<span style="color:#B42318; font-size:12px">Stop — ${esc(it.blocked)}</span>` : ''}
+      <span style="font-size:13px">${esc(it.buy.product)}</span>
+      <span class="muted" style="font-size:12px">${esc(it.buy.howMuch)} · $${it.buy.price.toFixed(2)} a bottle, ${esc(it.buy.lasts)}${it.buy.certified ? ' · <span style="color:#2E7D4F">' + esc(it.buy.certified) + '</span>' : ''}</span>
+      ${it.buy.tips.map(t => `<span class="muted" style="font-size:11px">• ${esc(t)}</span>`).join('')}
+      <a class="back" href="${esc(it.buy.url)}" target="_blank" rel="noopener" style="font-size:12px; margin:0">open on ${esc(it.buy.where)} ›</a>
+    </div>`).join('');
+  return card('Your supplements — what to buy',
+    `<div class="row"><span>About $${st.perMonth.toFixed(0)} a month</span><span class="muted" style="font-size:12px">${st.pillsPerDay} pills a day · first order ~$${st.firstOrder.toFixed(0)}</span></div>` +
+    rows +
+    `<div class="muted" style="font-size:11px; margin-top:6px">Prices checked ${esc(st.items[0].buy.checked)} and will drift. Buy single-ingredient bottles only — blends are where the liver-risky additives hide.</div>`);
+}
+
+function recRow(r) {
+  const iv = r.intervention;
+  const blocked = r.blocked;
+  const color = blocked ? (blocked.severity === 'avoid' ? '#B42318' : 'var(--warn)') : 'inherit';
+  return `<div class="row" style="flex-direction:column; align-items:flex-start; gap:3px">
+    <div style="display:flex; justify-content:space-between; width:100%; gap:8px">
+      <span style="color:${color}">${esc(iv.name)}${blocked ? (blocked.severity === 'avoid' ? ' — avoid' : ' — caution') : ''}</span>
+      <span class="muted" style="font-size:12px; white-space:nowrap">${STARS(r.stars)}</span>
+    </div>
+    <span class="muted" style="font-size:12px">${esc(r.relevance)}${iv.dose ? ' · ' + esc(iv.dose) : ''}</span>
+    ${blocked ? `<span style="font-size:12px; color:${color}">${esc(blocked.why)}</span>` : ''}
+    <span class="muted" style="font-size:11px">${esc(iv.best.effect)} — ${esc(iv.best.cite)}, ${iv.best.year}${iv.best.industry ? ' (industry-funded)' : ''}</span>
+    ${(iv.buy && !blocked) ? `<span style="font-size:12px">Buy: ${esc(iv.buy.product)} — about $${iv.buy.perMonth.toFixed(0)}/month</span>` : ''}
+    <div style="display:flex; gap:12px; align-items:center">
+      <a class="back" href="${esc(iv.best.url)}" target="_blank" rel="noopener" style="font-size:12px; margin:0">source ›</a>
+      ${iv.livertox ? `<span class="pill">LiverTox ${esc(iv.livertox)}</span>` : ''}
+      ${iv.physicianOnly ? `<span class="pill">doctor's call</span>` : ''}
+      ${r.alreadyTried ? `<span class="pill">tried before</span>` : ''}
+      ${(!blocked && !iv.physicianOnly) ? `<button class="link-btn startexp" data-id="${esc(iv.id)}" style="color:var(--accent); font-size:12px">start tracking ›</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function coachRecsCard(recs) {
+  const clear = recs.filter(r => !r.blocked);
+  const blocked = recs.filter(r => r.blocked);
+  return card('What the evidence says for you',
+    `<div class="muted" style="margin-bottom:6px">Ranked by how good the proof is. Stars come from a formula — study count, size, design, recency, effect size — not an opinion.</div>` +
+    clear.map(recRow).join('') +
+    (blocked.length
+      ? `<div class="cat">not for you</div><div class="muted" style="font-size:12px; margin-bottom:4px">Shown rather than hidden, so you know why when someone recommends them.</div>` + blocked.map(recRow).join('')
+      : ''));
+}
+
+function coachExperimentsCard(active, due) {
+  if (!active.length) return card('Experiments', '<div class="muted">Nothing being tracked. Start something above and it gets a target marker and a review date.</div>');
+  return card('Running experiments', active.map(e => {
+    const isDue = due.some(d => d.id === e.id);
+    return `<div class="row" style="flex-direction:column; align-items:flex-start; gap:2px">
+      <div style="display:flex; justify-content:space-between; width:100%">
+        <span>${esc(e.name)}</span>
+        <span class="muted" style="font-size:12px">${isDue ? '<span class="warn">due now</span>' : 'review ' + esc(e.review_at || '—')}</span>
+      </div>
+      <span class="muted" style="font-size:12px">${esc(e.dose)} · target ${esc(e.target_marker || '—')} from ${e.baseline_value ?? '—'}</span>
+      <div style="display:flex; gap:12px">
+        <button class="link-btn judgeexp" data-id="${e.id}" style="color:var(--accent); font-size:12px">check it ›</button>
+        <button class="link-btn stopexp" data-id="${e.id}" style="font-size:12px">stop</button>
+      </div>
+    </div>`;
+  }).join(''));
+}
+
+function coachStoppedCard(rows) {
+  if (!rows.length) return '';
+  return card('Tried and stopped', rows.map(r =>
+    `<div class="row" style="flex-direction:column; align-items:flex-start; gap:2px">
+      <span>${esc(r.name)} <span class="muted" style="font-size:12px">${esc(r.started_at)} → ${esc(r.stopped_at || 'now')}</span></span>
+      <span class="muted" style="font-size:12px">${esc(r.reason || '')}${r.marker && r.baseline != null ? ` · ${esc(r.marker)} ${r.baseline}${r.end != null ? ' → ' + r.end : ''}` : ''}</span>
+    </div>`).join('') +
+    `<div class="muted" style="font-size:12px; margin-top:6px">Kept so you don't try the same thing twice without knowing.</div>`);
+}
+
+function coachDerivedCard(derived) {
+  if (!derived.length) return '';
+  return card('Calculated from labs you already have', derived.map(d =>
+    `<div class="row" style="flex-direction:column; align-items:flex-start; gap:2px">
+      <div style="display:flex; justify-content:space-between; width:100%">
+        <span>${esc(d.name)}</span>
+        <span class="${d.flag === 'high' ? 'high' : ''}">${d.value}${d.unit ? ' ' + esc(d.unit) : ''}</span>
+      </div>
+      <span class="muted" style="font-size:12px">${esc(d.interpretation)}</span>
+      <span class="muted" style="font-size:11px">${esc(d.from)}</span>
+    </div>`).join(''));
+}
+
+function coachAskNextCard(ask) {
+  if (!ask.length) return '';
+  return card('Ask for these at your next draw', ask.map(a =>
+    `<div class="row" style="flex-direction:column; align-items:flex-start; gap:2px">
+      <span>${esc(a.name)}</span>
+      <span class="muted" style="font-size:12px">${esc(a.why)}</span>
+    </div>`).join(''));
+}
+
+function coachEvaluateCard() {
+  return card('Heard something?',
+    `<div class="muted" style="margin-bottom:6px">Paste what a podcast claimed. You'll get the real evidence for <em>your</em> numbers — and whether it's a bad idea for your liver.</div>
+     <div style="display:flex; gap:6px">
+       <input class="inp" id="evalq" placeholder="e.g. NMN, berberine, ashwagandha" style="flex:1" />
+       <button class="btn" id="evalgo" style="margin-top:4px">Check it</button>
+     </div>
+     <div id="evalout" style="margin-top:6px"></div>`);
+}
+
+function renderCoach() {
+  const { brief, recs, stopped } = COACH;
+  document.getElementById('app').innerHTML = [
+    coachCriticalCard(brief.critical),
+    coachDirectionCard(brief.direction, brief.adaptive),
+    coachDriftCard(brief.drift),
+    coachEvaluateCard(),
+    coachStackCard(COACH.stack),
+    coachRecsCard(recs),
+    coachExperimentsCard(brief.activeExperiments, brief.dueExperiments),
+    coachStoppedCard(stopped),
+    coachDerivedCard(brief.derived),
+    coachAskNextCard(brief.askNext),
+    `<a class="back" id="cback">‹ Back to dashboard</a>`,
+  ].join('');
+
+  const refresh = async () => { await loadCoach(); renderCoach(); };
+  document.getElementById('cback').onclick = () => show('dashboard');
+
+  const at = document.getElementById('applytarget');
+  if (at) at.onclick = async () => {
+    await jpost('/api/calories/goal', { goal: COACH.brief.adaptive.suggested });
+    refresh();
+  };
+
+  document.querySelectorAll('.startexp').forEach(el => el.onclick = async () => {
+    await jpost('/api/guidance/experiments', { interventionId: el.dataset.id });
+    refresh();
+  });
+  document.querySelectorAll('.stopexp').forEach(el => el.onclick = async () => {
+    const reason = prompt('Why are you stopping it?');
+    if (!reason) return;
+    await jpost('/api/guidance/experiments/stop', { id: Number(el.dataset.id), reason });
+    refresh();
+  });
+  document.querySelectorAll('.judgeexp').forEach(el => el.onclick = async () => {
+    const j = await api('/api/guidance/experiments/judge?id=' + el.dataset.id);
+    if (j.verdict === 'unclear') { alert(j.note); return; }
+    if (confirm(j.note + '\n\nClose this experiment out?')) {
+      await jpost('/api/guidance/experiments/complete', { id: Number(el.dataset.id) });
+      refresh();
+    }
+  });
+
+  const go = async () => {
+    const q = document.getElementById('evalq').value.trim();
+    const out = document.getElementById('evalout');
+    if (!q) return;
+    out.innerHTML = '<span class="muted">Checking…</span>';
+    const r = await api('/api/guidance/evaluate?q=' + encodeURIComponent(q));
+    const bad = /^Avoid/.test(r.verdict);
+    out.innerHTML = `<div style="color:${bad ? '#B42318' : 'inherit'}">${esc(r.verdict)}</div>` +
+      (r.found.length ? `<div style="margin-top:6px">${recRow(r.found[0])}</div>` : '');
+  };
+  document.getElementById('evalgo').onclick = go;
+  document.getElementById('evalq').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+}
+
+function pantryVoiceCard() {
+  // Free-form voice for the page; the three fixed Siri Shortcuts cover the
+  // hands-busy cases (PANTRY_SPEC §1.12). Speech recognition is the browser's —
+  // on iPhone that's Safari's, so it needs a tap to start (no always-listening).
+  const supported = ('webkitSpeechRecognition' in window) || ('SpeechRecognition' in window);
+  return card('Say it instead',
+    `<div class="muted" style="margin-bottom:6px">Try “ate three tenders”, “this pack had eleven”, or “we're out of olive oil”. You'll see what I heard before anything moves.</div>
+     <div style="display:flex; gap:6px">
+       <input class="inp" id="vtext" placeholder="or type the command" style="flex:1" />
+       ${supported ? `<button class="btn" id="vmic" style="margin-top:4px">🎤</button>` : ''}
+       <button class="btn" id="vgo" style="margin-top:4px">Do it</button>
+     </div>
+     <div id="vmsg" class="muted" style="min-height:18px"></div>`);
+}
+
+function pantryWasteCard(waste) {
+  const cats = (waste.byCategory || []).map(c => `<div class="row"><span class="muted">${esc(c.category)}</span><span>$${c.value.toFixed(2)}</span></div>`).join('');
+  return card('Thrown away',
+    `<div class="row"><span class="muted">Total wasted</span><span class="big">$${(waste.total || 0).toFixed(2)}</span></div>` +
+    cats +
+    `<div class="row"><a class="back" href="/api/pantry/waste.csv">Export to Excel (CSV) ›</a></div>`);
+}
+
+function renderPantry() {
+  const { summary, items, orders, shopping, waste } = PANTRY;
+  document.getElementById('app').innerHTML = [
+    orders.map(pantryOrderCard).join(''),
+    orders.length ? '' : pantryImportCard(),
+    pantrySealedCard(summary.sealedPacks || []),
+    pantryItemsCard(items),
+    pantryStaplesCard(items),
+    pantryShoppingCard(shopping),
+    pantryVoiceCard(),
+    pantryAddCard(),
+    pantryWasteCard(waste),
+    `<a class="back" id="pback">‹ Back to dashboard</a>`,
+  ].join('');
+
+  const refresh = async () => { await loadPantry(); renderPantry(); };
+  document.getElementById('pback').onclick = () => show('dashboard');
+
+  // --- paste a Walmart order ---
+  const wmGo = document.getElementById('wm-go');
+  if (wmGo) wmGo.onclick = async () => {
+    const text = document.getElementById('wm-text').value;
+    const msg = document.getElementById('wm-msg');
+    if (!text.trim()) { msg.textContent = 'Paste the order first.'; return; }
+    msg.textContent = 'Reading…';
+    const r = await jpost('/api/pantry/orders/import', { text });
+    if (!r.ok) { msg.textContent = r.reason; return; }
+    msg.textContent = r.duplicate ? 'Already added.' : `Found ${r.lines} items — check them above.`;
+    refresh();
+  };
+
+  // --- order approval ---
+  document.querySelectorAll('.ordapprove').forEach(el => el.onclick = async () => {
+    const orderId = Number(el.dataset.order);
+    const overrides = [...document.querySelectorAll('.ordline')].map(cb => {
+      const lineId = Number(cb.dataset.line);
+      const qtyEl = document.querySelector(`.ordqty[data-line="${lineId}"]`);
+      return { lineId, accepted: cb.checked, qty: qtyEl ? parseFloat(qtyEl.value) : undefined };
+    });
+    el.disabled = true;
+    await jpost('/api/pantry/orders/approve', { orderId, overrides });
+    refresh();
+  });
+  document.querySelectorAll('.orddismiss').forEach(el => el.onclick = async () => {
+    if (!confirm('Dismiss this delivery without adding anything?')) return;
+    await jpost('/api/pantry/orders/dismiss', { orderId: Number(el.dataset.order) });
+    refresh();
+  });
+
+  // --- "this pack had eleven" ---
+  document.querySelectorAll('.openpack').forEach(el => el.onclick = async () => {
+    const raw = prompt(`How many ${el.dataset.unit}s were in the pack?`);
+    const count = parseFloat(raw);
+    if (!isFinite(count) || count <= 0) return;
+    await jpost('/api/pantry/open-pack', { lotId: Number(el.dataset.lot), count });
+    refresh();
+  });
+
+  // --- eat / toss / correct ---
+  document.querySelectorAll('.pate').forEach(el => el.onclick = async () => {
+    const qty = parseFloat(prompt(`How many ${el.dataset.unit}s did you eat?`, '1'));
+    if (!isFinite(qty) || qty <= 0) return;
+    await jpost('/api/pantry/consume', { itemId: Number(el.dataset.id), qty });
+    refresh();
+  });
+  document.querySelectorAll('.ptoss').forEach(el => el.onclick = async () => {
+    const qty = parseFloat(prompt(`How many ${el.dataset.unit}s are you throwing out?`, '1'));
+    if (!isFinite(qty) || qty <= 0) return;
+    const reason = prompt('Why? (spoiled, freezer burn, leftovers…)', 'spoiled') || 'thrown out';
+    await jpost('/api/pantry/discard', { itemId: Number(el.dataset.id), qty, reason });
+    refresh();
+  });
+  document.querySelectorAll('.pset').forEach(el => el.onclick = async () => {
+    const toQty = parseFloat(prompt(`How many ${el.dataset.unit}s are actually there?`));
+    if (!isFinite(toQty) || toQty < 0) return;
+    await jpost('/api/pantry/adjust', { itemId: Number(el.dataset.id), toQty });
+    refresh();
+  });
+  document.querySelectorAll('.pstaple').forEach(el => el.onclick = async () => {
+    await jpost('/api/pantry/staple', { itemId: Number(el.dataset.id), state: el.dataset.state });
+    refresh();
+  });
+
+  // --- shopping list ---
+  const copyBtn = document.getElementById('shopcopy');
+  if (copyBtn) copyBtn.onclick = async () => {
+    const picked = [...document.querySelectorAll('.shopline')].filter(cb => cb.checked)
+      .map(cb => PANTRY.shopping[Number(cb.dataset.idx)].name);
+    const msg = document.getElementById('shopmsg');
+    try { await navigator.clipboard.writeText(picked.join('\n')); msg.textContent = `${picked.length} copied`; }
+    catch { msg.textContent = picked.join(', '); }
+  };
+
+  // --- voice / typed command ---
+  const runVoice = async () => {
+    const text = document.getElementById('vtext').value.trim();
+    const msg = document.getElementById('vmsg');
+    if (!text) { msg.textContent = 'Say or type something first.'; return; }
+    msg.textContent = 'Working…';
+    const r = await jpost('/api/voice', { text });
+    msg.textContent = r.spoken;
+    msg.className = r.ok ? 'muted' : 'warn';
+    if (r.ok) { document.getElementById('vtext').value = ''; setTimeout(refresh, 1200); }
+  };
+  document.getElementById('vgo').onclick = runVoice;
+  document.getElementById('vtext').onkeydown = (e) => { if (e.key === 'Enter') runVoice(); };
+  const mic = document.getElementById('vmic');
+  if (mic) mic.onclick = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const rec = new SR();
+    rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+    const msg = document.getElementById('vmsg');
+    msg.textContent = 'Listening…';
+    rec.onresult = (e) => {
+      const heard = e.results[0][0].transcript;
+      document.getElementById('vtext').value = heard;
+      msg.textContent = 'Heard: ' + heard;
+      runVoice();
+    };
+    rec.onerror = (e) => { msg.textContent = 'Mic error: ' + e.error; };
+    rec.start();
+  };
+
+  // --- add / barcode ---
+  document.getElementById('pbarlook').onclick = async () => {
+    const code = document.getElementById('pbar').value.trim();
+    const msg = document.getElementById('pbarmsg');
+    if (!code) { msg.textContent = 'Enter a barcode.'; return; }
+    msg.textContent = 'Looking up…';
+    const f = await api('/api/foods/barcode?code=' + encodeURIComponent(code));
+    if (!f || !f.name) { msg.textContent = 'Not found — type it in below.'; return; }
+    document.getElementById('pname').value = f.brand ? `${f.brand} ${f.name}` : f.name;
+    msg.textContent = `${f.name} · ${f.kcal} cal / 100 g`;
+    PANTRY.scanned = { barcode: code, kcal: f.kcal, protein_g: f.protein_g, carbs_g: f.carbs_g, fat_g: f.fat_g, fiber_g: f.fiber_g, sugar_g: f.sugar_g, sodium_mg: f.sodium_mg };
+  };
+  document.getElementById('padd').onclick = async () => {
+    const name = document.getElementById('pname').value.trim();
+    const msg = document.getElementById('paddmsg');
+    if (!name) { msg.textContent = 'Name it first.'; return; }
+    const tier = document.getElementById('ptier').value;
+    const pack_based = document.getElementById('ppack').checked;
+    const qty = parseFloat(document.getElementById('pqty').value);
+    const cost = parseFloat(document.getElementById('pcost').value);
+    const item = Object.assign({
+      name, tier, unit: document.getElementById('punit').value.trim() || 'each',
+      location: document.getElementById('ploc').value, category: document.getElementById('pcat').value,
+      pack_based, est_unit_cost: isFinite(cost) ? cost : 0,
+    }, PANTRY.scanned || {});
+    msg.textContent = 'Saving…';
+    const { id } = await jpost('/api/pantry/items', item);
+    if (tier === 'counted') {
+      await jpost('/api/pantry/acquire', {
+        itemId: id, source: 'scan',
+        qty: pack_based ? undefined : (isFinite(qty) ? qty : 1),
+        unitCost: isFinite(cost) ? cost : 0,
+        packCost: isFinite(cost) ? cost * (isFinite(qty) ? qty : 1) : 0,
+        sealed: pack_based,
+      });
+    }
+    PANTRY.scanned = null;
+    refresh();
+  };
+}
+
+function show(v) {
+  view = v;
+  if (v === 'pantry') { loadPantry().then(renderPantry).then(() => window.scrollTo(0, 0)); return; }
+  if (v === 'coach') { loadCoach().then(renderCoach).then(() => window.scrollTo(0, 0)); return; }
+  if (v === 'exercise') { loadExercise().then(renderExercise).then(() => window.scrollTo(0, 0)); return; }
+  const r = v === 'private' ? renderPrivate : v === 'meds' ? renderMeds : v === 'blood' ? renderBlood : v === 'nutri' ? renderNutri : v === 'recipes' ? renderRecipes : v === 'wear' ? renderWear : v === 'trends' ? renderTrends : v === 'bp' ? renderBP : v === 'smoke' ? renderSmoke : renderDashboard;
+  r(); window.scrollTo(0, 0);
+}
+
+async function load() {
+  const [goals, meds, sugg, plan, today, wear, geno, draws, day, recipes, bp, summary, smoking, pantry] = await Promise.all([
+    api('/api/goals'), api('/api/meds'), api('/api/supplements/suggestions'),
+    api('/api/nutrition/plan'), api('/api/nutrition/today'), api('/api/wearable'), api('/api/genome'),
+    api('/api/bloodwork/draws'), api('/api/calories/day'), api('/api/nutrition/suggestions?limit=3'),
+    api('/api/bp'), api('/api/summary'), api('/api/smoking'), api('/api/pantry/summary'),
+  ]);
+  const d0 = localToday();
+  const [guide, exercise, macros, diary, labtargets, yday, yfood] = await Promise.all([
+    api('/api/guidance/brief').catch(() => null),
+    api('/api/exercise').catch(() => null),
+    api('/api/nutrition/macros?date=' + d0).catch(() => null),
+    api('/api/nutrition/diary?date=' + d0).catch(() => []),
+    api('/api/nutrition/lab-targets?date=' + d0).catch(() => null),
+    api('/api/wearable/day?date=' + localAddDays(d0, -1)).catch(() => null),
+    api('/api/calories/day?date=' + localAddDays(d0, -1)).catch(() => null),
+  ]);
+  DATA = { goals, meds, sugg, plan, today, wear, geno, draws, day, recipes, bp, summary, smoking, pantry, guide, exercise, macros, diary, labtargets, yday, yfood };
+  document.getElementById('sub').textContent = new Date().toDateString();
+  const hdr = document.getElementById('hdr');
+  hdr.onclick = () => show(view === 'dashboard' ? 'private' : 'dashboard');
+  hdr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hdr.onclick(); } };
+  show('dashboard');
+  startPulse();
+}
+
+/* The page keeps itself current. A tiny /api/pulse call every 30s returns a
+   version string built from row counts; when it changes — your watch synced,
+   your wife logged something, a notification arrived — the current view
+   reloads. Cheap enough to leave running, and it means the dashboard is never
+   showing you something stale while you look at it. */
+let PULSE = null, PULSE_STARTED = false, BOOTED = null;
+function startPulse() {
+  if (PULSE_STARTED) return;          // load() re-runs on change; only one timer
+  PULSE_STARTED = true;
+  const tick = async () => {
+    if (document.hidden) return;
+    try {
+      const p = await api('/api/pulse');
+      // New code on the Pi (it restarted) → load the new page. Only when nobody
+      // is mid-typing, so a half-entered meal isn't thrown away.
+      if (BOOTED && p.bootedAt && p.bootedAt !== BOOTED) {
+        const typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+        if (!typing) { location.reload(); return; }
+      }
+      BOOTED = p.bootedAt || BOOTED;
+      if (PULSE && p.version !== PULSE) {
+        if (view === 'dashboard') { await load(); }
+        else if (view === 'coach') { await loadCoach(); renderCoach(); }
+        else if (view === 'pantry') { await loadPantry(); renderPantry(); }
+        else if (view === 'exercise') { await loadExercise(); renderExercise(); }
+      }
+      PULSE = p.version;
+      const sub = document.getElementById('sub');
+      if (sub && p.unread) sub.textContent = new Date().toDateString() + ' · ' + p.unread + ' new';
+    } catch { /* offline; try again next tick */ }
+  };
+  tick();
+  setInterval(tick, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+}
+load().catch(e => document.getElementById('app').innerHTML = '<section class="card">Error: ' + e + '</section>');
+</script>
+</body>
+</html>
